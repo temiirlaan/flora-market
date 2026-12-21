@@ -74,8 +74,8 @@ export function Constructor({ shop, items, from }: Props) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
-      <div className="lg:sticky lg:top-20 lg:self-start">
-        <div className="sticky top-16 z-10 -mx-4 bg-mist px-4 pb-2 lg:static lg:mx-0 lg:p-0">
+      <div className="sticky top-16 z-10 -mx-4 self-start bg-mist px-4 pb-2 pt-1 lg:top-20 lg:mx-0 lg:bg-transparent lg:p-0">
+        <div>
           <div className="mx-auto max-w-[min(100%,30dvh)] overflow-hidden rounded-[24px] border border-line bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#f3e9ee_75%)] lg:max-w-[min(100%,calc((100dvh-220px)*0.833))]">
             <BouquetCanvas ref={canvas} composition={c} items={items} />
           </div>
