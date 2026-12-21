@@ -1,7 +1,7 @@
 import { logoutAction } from "@/app/actions/auth";
 import { sellerWaLink } from "@/lib/site";
 import type { Dict } from "@/lib/i18n/dict";
-import { LangSwitch } from "@/lib/i18n/client";
+import { LangSwitch, ThemeSwitch } from "@/lib/i18n/client";
 import type { SessionUser } from "@/lib/auth";
 import { MenuLink } from "./MenuDrawer";
 
@@ -52,7 +52,7 @@ export function SideMenu({ user, t }: { user: SessionUser | null; t: Dict }) {
         {cabinet && <MenuLink href={cabinet.href} label={cabinet.label} icon={ICON.cabinet} />}
       </Group>
       <a href={sellerWaLink(t)} target="_blank" rel="noopener noreferrer"
-        className="mx-1 mt-2 flex items-center gap-3 rounded-2xl bg-sage-soft px-3 py-3 font-bold text-sage hover:bg-[#d3e7c1]">
+        className="mx-1 mt-2 flex items-center gap-3 rounded-2xl bg-sage-soft px-3 py-3 font-bold text-sage hover:bg-sage-hover">
         <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-paper">{ICON.seller}</span>
         <span className="leading-tight">{m.seller}<span className="block text-xs font-semibold opacity-80">{m.sellerHint}</span></span>
       </a>
@@ -70,7 +70,7 @@ export function SideMenu({ user, t }: { user: SessionUser | null; t: Dict }) {
             <MenuLink href="/login" label={m.login} icon={ICON.login} />
           )}
         </Group>
-        <div className="mt-3 px-1"><LangSwitch /></div>
+        <div className="mt-3 flex flex-col gap-2 px-1"><LangSwitch /><ThemeSwitch /></div>
       </div>
     </nav>
   );

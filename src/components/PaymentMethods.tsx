@@ -50,7 +50,7 @@ export function PaymentMethods() {
 
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="card-title">
-          <button type="button" aria-label={t.close} className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+          <button type="button" aria-label={t.close} className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="panel relative w-full max-w-md p-6">
             <h2 id="card-title" className="text-xl font-extrabold">{t.bindTitle}</h2>
             <p className="notice notice-info mt-3">{t.bindNote}</p>

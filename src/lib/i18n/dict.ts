@@ -9,6 +9,9 @@ export const LANGS = ["ru", "kk", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 export const LANG_LABEL: Record<Lang, string> = { ru: "Рус", kk: "Қаз", en: "Eng" };
 export const LANG_COOKIE = "lang";
+export const THEME_COOKIE = "theme";
+export type Theme = "light" | "dark" | "auto";
+export const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v === "auto";
 
 const ruPlural = (n: number, one: string, few: string, many: string) => {
   const m10 = n % 10, m100 = n % 100;
@@ -25,6 +28,7 @@ const ru = {
     admin: "Админ-панель", cabinet: "Кабинет магазина",
     seller: "Стать продавцом", sellerHint: "Напишите нам в WhatsApp",
     contacts: "Контакты", about: "О нас", login: "Войти", logout: "Выйти", language: "Язык",
+    theme: "Тема", light: "Светлая", dark: "Тёмная", auto: "Как в системе",
   },
   cat: {
     flowers: { title: "Цветочные", short: "Букеты и композиции" },
@@ -115,6 +119,7 @@ const kk: Dict1 = {
     admin: "Әкімші панелі", cabinet: "Дүкен кабинеті",
     seller: "Сатушы болу", sellerHint: "WhatsApp-қа жазыңыз",
     contacts: "Байланыс", about: "Біз туралы", login: "Кіру", logout: "Шығу", language: "Тіл",
+    theme: "Тақырып", light: "Ашық", dark: "Қараңғы", auto: "Жүйедегідей",
   },
   cat: {
     flowers: { title: "Гүл дүкендері", short: "Гүл шоқтары мен композициялар" },
@@ -201,6 +206,7 @@ const en: Dict1 = {
     admin: "Admin panel", cabinet: "Shop dashboard",
     seller: "Become a seller", sellerHint: "Message us on WhatsApp",
     contacts: "Contacts", about: "About us", login: "Sign in", logout: "Sign out", language: "Language",
+    theme: "Theme", light: "Light", dark: "Dark", auto: "System",
   },
   cat: {
     flowers: { title: "Flower shops", short: "Bouquets and arrangements" },
@@ -332,7 +338,8 @@ const ru2 = {
     flowers: "Цветы", stems: (n: number) => `${n} ${ruPlural(n, "цветок", "цветка", "цветов")}`, each: "за шт.",
     qtyOf: (n: string) => `Количество: ${n}`, minus: "Убрать один", plus: "Добавить один", noFlowers: "Магазин ещё не добавил цветы.",
     wrapper: "Обёртка", noWrapper: "Без обёртки", doubleLayer: "Двойной слой", ribbon: "Лента", noRibbon: "Без ленты",
-    addFlowers: "Добавьте цветы", ready: (n: string) => `Готовый букет «${n}»`, back: "Назад к магазину", toCart: "В корзину",
+    addFlowers: "Добавьте цветы", ready: (n: string) => `Готовый букет «${n}»`,
+    canvasEmpty: "Добавьте цветы — букет появится здесь", canvasMore: (s: number, n: number) => `На картинке ${s} из ${n} цветов`, back: "Назад к магазину", toCart: "В корзину",
   },
 };
 
@@ -389,7 +396,8 @@ const kk2: typeof ru2 = {
     flowers: "Гүлдер", stems: (n) => `${n} гүл`, each: "дана үшін",
     qtyOf: (n) => `Саны: ${n}`, minus: "Біреуін алу", plus: "Біреуін қосу", noFlowers: "Дүкен әлі гүл қоспаған.",
     wrapper: "Орама", noWrapper: "Орамасыз", doubleLayer: "Қос қабат", ribbon: "Лента", noRibbon: "Лентасыз",
-    addFlowers: "Гүл қосыңыз", ready: (n) => `«${n}» дайын гүл шоғы`, back: "Дүкенге оралу", toCart: "Себетке",
+    addFlowers: "Гүл қосыңыз", ready: (n) => `«${n}» дайын гүл шоғы`,
+    canvasEmpty: "Гүл қосыңыз — гүл шоғы осында пайда болады", canvasMore: (s, n) => `Суретте ${n} гүлдің ${s}-і`, back: "Дүкенге оралу", toCart: "Себетке",
   },
 };
 
@@ -446,7 +454,8 @@ const en2: typeof ru2 = {
     flowers: "Flowers", stems: (n) => `${n} ${n === 1 ? "stem" : "stems"}`, each: "each",
     qtyOf: (n) => `Quantity: ${n}`, minus: "Remove one", plus: "Add one", noFlowers: "The shop hasn't added flowers yet.",
     wrapper: "Wrapping", noWrapper: "No wrapping", doubleLayer: "Double layer", ribbon: "Ribbon", noRibbon: "No ribbon",
-    addFlowers: "Add flowers", ready: (n) => `Ready-made bouquet “${n}”`, back: "Back to shop", toCart: "Add to cart",
+    addFlowers: "Add flowers", ready: (n) => `Ready-made bouquet “${n}”`,
+    canvasEmpty: "Add flowers and the bouquet will appear here", canvasMore: (s, n) => `Showing ${s} of ${n} flowers`, back: "Back to shop", toCart: "Add to cart",
   },
 };
 

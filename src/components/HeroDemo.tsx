@@ -11,7 +11,7 @@ export function HeroDemo({ items, composition }: { items: CatalogItem[]; composi
   const t = useDict();
   const wrappers = items.filter((i) => i.kind === "wrapper");
   return (
-    <div className="overflow-hidden rounded-[28px] border border-line bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#fde9e4_75%)]">
+    <div className="overflow-hidden rounded-[28px] border border-line bg-stage">
       <div className="mx-auto max-w-[460px]">
         <BouquetCanvas composition={c} items={items} label={t.home.demoLabel} />
       </div>

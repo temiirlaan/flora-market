@@ -17,7 +17,7 @@ function BouquetImage({ b, items }: { b: ReadyBouquet; items: CatalogItem[] }) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={b.photo.url} alt={b.name} className="aspect-[5/6] w-full object-cover" loading="lazy" />;
   }
-  return <div className="bg-[radial-gradient(circle_at_50%_35%,#fff,#fde9e4)]"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
+  return <div className="bg-stage"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
 }
 
 export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: CatalogItem[]; bouquets: ReadyBouquet[] }) {

@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { CANVAS_H, CANVAS_W, loadImage, renderBouquet, toPreview, type RenderInput } from "@/lib/bouquet-render";
 import type { CatalogItem, Composition } from "@/lib/types";
+import { useDict } from "@/lib/i18n/client";
 
 export type BouquetCanvasHandle = { snapshot: () => string | null };
 
@@ -11,6 +12,7 @@ type Props = { composition: Composition; items: CatalogItem[]; className?: strin
 export const BouquetCanvas = forwardRef<BouquetCanvasHandle, Props>(function BouquetCanvas({ composition, items, className, label }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [imgs, setImgs] = useState<Record<string, HTMLImageElement | null>>({});
+  const t = useDict().builder;
 
   const used = useMemo(() => {
     const ids = new Set(Object.keys(composition.flowers).filter((k) => composition.flowers[k] > 0));
@@ -48,9 +50,10 @@ export const BouquetCanvas = forwardRef<BouquetCanvasHandle, Props>(function Bou
       wrapper: w ? { color: w.color, transparent: w.isStandard, img: w.isStandard ? null : img(w) } : null,
       ribbon: r ? { color: r.color, img: img(r) } : null,
       doubleLayer: composition.doubleLayer,
+      text: { empty: t.canvasEmpty, tooMany: t.canvasMore, color: getComputedStyle(c).getPropertyValue("--color-muted").trim() || "#76574f" },
     };
     renderBouquet(ctx, input);
-  }, [composition, items, imgs]);
+  }, [composition, items, imgs, t]);
 
   useImperativeHandle(ref, () => ({
     snapshot() {

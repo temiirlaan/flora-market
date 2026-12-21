@@ -40,7 +40,7 @@ export function MenuDrawer({ children }: { children: React.ReactNode }) {
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t.menu.main}>
-          <button type="button" aria-label={t.menu.close} className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+          <button type="button" aria-label={t.menu.close} className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[300px] max-w-[85vw] flex-col bg-paper shadow-xl">
             <div className="flex h-16 items-center justify-end px-3">
               <button type="button" onClick={() => setOpen(false)} aria-label={t.menu.close} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-mist">
