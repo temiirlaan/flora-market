@@ -138,10 +138,11 @@ test.describe.serial("Покупатель → магазин → отзыв", (
     await login(page, "orange@flora.kz", "Shop12345");
     await page.goto("/panel/postcards");
     await page.getByRole("button", { name: "+ Добавить открытку" }).click();
-    await page.getByLabel("Название").fill(pc);
-    await page.getByLabel("Цена, ₸ (0 — бесплатно)").fill("500");
-    await page.getByRole("button", { name: "Добавить открытку" }).click();
-    await expect(page.getByLabel("Название").and(page.locator(`[value="${pc}"]`))).toBeVisible();
+    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Добавить открытку", exact: true }) });
+    await form.getByLabel("Название").fill(pc);
+    await form.getByLabel("Цена, ₸ (0 — бесплатно)").fill("500");
+    await form.getByRole("button", { name: "Добавить открытку", exact: true }).click();
+    await expect(page.locator(`input[value="${pc}"]`)).toBeVisible();
     await page.goto("/");
     await logout(page);
 

@@ -50,6 +50,9 @@ export const shops = pgTable("shops", {
   payoutBank: text("payout_bank").notNull().default(""),
   payoutTaxId: text("payout_tax_id").notNull().default(""), // ИИН или БИН
   payoutRecipient: text("payout_recipient").notNull().default(""),
+  // Куда слать уведомления о новых заказах. Telegram подключается через бота, WhatsApp — на будущее.
+  notifyTelegramChatId: text("notify_telegram_chat_id").notNull().default(""),
+  notifyWhatsappPhone: text("notify_whatsapp_phone").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("shops_slug_idx").on(t.slug), index("shops_owner_idx").on(t.ownerId)]);
 

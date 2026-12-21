@@ -12,6 +12,7 @@ import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from 
 import { saveFile } from "@/lib/storage";
 import { PAYMENT_METHODS } from "@/lib/format";
 import { shopPostcards } from "@/lib/queries";
+import { orderMessage, sendTelegram } from "@/lib/telegram";
 
 const compositionSchema = z.object({
   flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
@@ -61,6 +62,11 @@ async function savePreview(preview: string | null): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+function panelUrl() {
+  const base = process.env.APP_URL?.trim().replace(/\/$/, "");
+  return base ? `${base}/panel` : undefined;
 }
 
 export async function placeOrder(input: unknown): Promise<{ error?: string; count?: number }> {
@@ -122,6 +128,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
 
   if (changedPrice) return { error: "Магазин обновил цены. Откройте корзину, удалите изменившиеся букеты и добавьте их снова" };
 
+  const created: { chatId: string; text: string }[] = [];
   await db.transaction(async (tx) => {
     for (const shopId of shopIds) {
       const mine = prepared.filter((p) => p.shopId === shopId);
@@ -133,8 +140,12 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
         ...(pc ? { postcardId: pc.id, postcardName: pc.name, postcardPrice: pc.price, postcardText: pc.text } : {}),
       }).returning();
       await tx.insert(orderItems).values(mine.map((p) => ({ orderId: o.id, title: p.title, config: p.config, lines: p.lines, price: p.price, qty: p.qty, previewPath: p.previewPath })));
+      const chatId = shopRows.find((s) => s.id === shopId)!.notifyTelegramChatId;
+      if (chatId) created.push({ chatId, text: orderMessage({ ...o, items: mine, postcardName: pc?.name, postcardText: pc?.text }, panelUrl()) });
     }
   });
+  // Уведомления магазинам — после записи заказа; сбой Telegram не мешает оформлению.
+  await Promise.all(created.map((c) => sendTelegram(c.chatId, c.text)));
   revalidatePath("/account");
   return { count: shopIds.length };
 }

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { bouquets, items, orders, postcards, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
+import { fetchUpdates, findConnect, sendTelegram, telegramConfig } from "@/lib/telegram";
 
 export type ActionResult = { error?: string; ok?: string } | undefined;
 
@@ -234,5 +235,51 @@ export async function setOrderStatus(shopId: string, orderId: string, status: st
     revalidatePath("/panel", "layout");
     revalidatePath("/admin", "layout");
     return { ok: "Статус обновлён" };
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Уведомления о заказах ---------- */
+
+/** Без вебхука (локальный запуск): ищем «/start <код>» в последних сообщениях боту. */
+export async function checkTelegram(shopId: string): Promise<ActionResult> {
+  try {
+    const { shop } = await assertShopAccess(shopId);
+    if (shop.notifyTelegramChatId) return done("Telegram подключён");
+    const cfg = telegramConfig();
+    if (!cfg) return { error: "Бот не настроен. Обратитесь к администратору" };
+    const updates = await fetchUpdates();
+    const chatId = updates ? findConnect(updates, shopId, cfg.token) : null;
+    if (!chatId) return { error: "Пока не видим вашего сообщения боту. Откройте ссылку, нажмите «Старт» в Telegram и попробуйте ещё раз" };
+    await db.update(shops).set({ notifyTelegramChatId: chatId }).where(eq(shops.id, shopId));
+    await sendTelegram(chatId, `Готово! Новые заказы магазина «${shop.name}» будут приходить сюда.`);
+    return done("Telegram подключён");
+  } catch (e) { return fail(e); }
+}
+
+export async function disconnectTelegram(shopId: string): Promise<ActionResult> {
+  try {
+    await assertShopAccess(shopId);
+    await db.update(shops).set({ notifyTelegramChatId: "" }).where(eq(shops.id, shopId));
+    return done("Telegram отключён");
+  } catch (e) { return fail(e); }
+}
+
+export async function testTelegram(shopId: string): Promise<ActionResult> {
+  try {
+    const { shop } = await assertShopAccess(shopId);
+    if (!shop.notifyTelegramChatId) return { error: "Сначала подключите Telegram" };
+    const ok = await sendTelegram(shop.notifyTelegramChatId, `Проверка: уведомления магазина «${shop.name}» работают 🌸`);
+    return ok ? { ok: "Отправили тестовое сообщение" } : { error: "Не получилось отправить. Возможно, бот заблокирован — подключите заново" };
+  } catch (e) { return fail(e); }
+}
+
+export async function saveWhatsapp(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const phone = normalizePhone(String(fd.get("notifyWhatsappPhone") ?? "").trim());
+    if (phone && !/^\+7\d{10}$/.test(phone)) return { error: "Номер WhatsApp в формате +7 7XX XXX XX XX" };
+    await db.update(shops).set({ notifyWhatsappPhone: phone }).where(eq(shops.id, shopId));
+    return done("Номер сохранён");
   } catch (e) { return fail(e); }
 }
