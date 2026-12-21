@@ -12,7 +12,7 @@ import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from 
 import { saveFile } from "@/lib/storage";
 import { PAYMENT_METHODS } from "@/lib/format";
 import { shopPostcards } from "@/lib/queries";
-import { orderMessage, sendTelegram } from "@/lib/telegram";
+import { linkButton, orderMessage, sendTelegram } from "@/lib/telegram";
 
 const compositionSchema = z.object({
   flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
@@ -141,11 +141,12 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
       }).returning();
       await tx.insert(orderItems).values(mine.map((p) => ({ orderId: o.id, title: p.title, config: p.config, lines: p.lines, price: p.price, qty: p.qty, previewPath: p.previewPath })));
       const chatId = shopRows.find((s) => s.id === shopId)!.notifyTelegramChatId;
-      if (chatId) created.push({ chatId, text: orderMessage({ ...o, items: mine, postcardName: pc?.name, postcardText: pc?.text }, panelUrl()) });
+      if (chatId) created.push({ chatId, text: orderMessage({ ...o, items: mine, postcardName: pc?.name, postcardText: pc?.text }) });
     }
   });
   // Уведомления магазинам — после записи заказа; сбой Telegram не мешает оформлению.
-  await Promise.all(created.map((c) => sendTelegram(c.chatId, c.text)));
+  const button = linkButton("Открыть в кабинете", panelUrl());
+  await Promise.all(created.map((c) => sendTelegram(c.chatId, c.text, button)));
   revalidatePath("/account");
   return { count: shopIds.length };
 }
