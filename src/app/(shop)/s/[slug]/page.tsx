@@ -4,6 +4,8 @@ import { getShopBySlug, shopCatalog, shopReviews } from "@/lib/queries";
 import { getUser } from "@/lib/auth";
 import { Rating, ShopLogo } from "@/components/ui";
 import { ShopView } from "@/components/ShopView";
+import { FavButton } from "@/components/FavButton";
+import { CATEGORIES } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +29,15 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
     <div className="pb-24">
       <section className="border-b border-line bg-paper">
         <div className="wrap py-6">
-          <nav className="text-sm text-muted"><Link href="/" className="hover:text-ink">Главная</Link> / <Link href="/c/flowers" className="hover:text-ink">Цветы</Link> / {shop.name}</nav>
+          <nav className="text-sm text-muted"><Link href="/" className="hover:text-ink">Главная</Link> / <Link href={`/c/${shop.category}`} className="hover:text-ink">{CATEGORIES[shop.category].title}</Link> / {shop.name}</nav>
           {shop.status !== "active" && <p className="notice notice-info mt-3">Магазин ещё не опубликован. Его видите только вы и администратор.</p>}
           <div className="mt-4 flex flex-wrap items-center gap-5">
             <ShopLogo name={shop.name} accent={shop.accent} logo={shop.logo} size={76} />
             <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-extrabold">{shop.name}</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-extrabold">{shop.name}</h1>
+                <FavButton slug={shop.slug} name={shop.name} size="md" />
+              </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <Rating value={shop.rating} count={shop.reviews} size="md" />
                 <span className="text-sm text-muted">{shop.address}</span>

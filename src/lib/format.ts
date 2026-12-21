@@ -1,10 +1,10 @@
 export const money = (n: number) => `${Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ")} ₸`;
 
 export const CATEGORIES = {
-  flowers: { title: "Цветы", short: "Букеты и композиции", active: true },
-  cakes: { title: "Торты", short: "Торты и бенто", active: false },
+  flowers: { title: "Цветочные", short: "Букеты и композиции", active: true },
+  cakes: { title: "Кондитерские", short: "Торты, бенто, десерты", active: false },
   bakery: { title: "Выпечка", short: "Пироги, эклеры, наборы", active: false },
-  other: { title: "Прочее", short: "Подарки и шары", active: false },
+  other: { title: "Другие", short: "Подарки и шары", active: false },
 } as const;
 export type CategoryKey = keyof typeof CATEGORIES;
 
