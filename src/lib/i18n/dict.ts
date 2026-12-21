@@ -317,8 +317,9 @@ const ru2 = {
   checkout: {
     title: "Оформление заказа", empty: "Корзина пуста",
     recipient: "Получатель", name: "Имя получателя", phone: "Телефон получателя", address: "Адрес доставки", addressPh: "Улица, дом, квартира, подъезд",
-    date: "Дата", time: "Время", comment: "Комментарий для магазина", commentPh: "Например: открытка с текстом «С днём рождения!»",
+    date: "Дата", time: "Время", comment: "Комментарий для магазина", commentPh: "Например: позвонить получателю за час",
     payment: "Способ оплаты", soon: "скоро", yourOrder: "Ваш заказ", total: "Итого", sending: "Отправляем…", confirm: "Подтвердить заказ",
+    postcard: "Открытка", postcardNone: "Без открытки", postcardFree: "бесплатно", postcardText: "Текст открытки", postcardTextPh: "Например: С днём рождения! Люблю тебя",
   },
   account: {
     title: "Мои заказы",
@@ -389,8 +390,9 @@ const kk2: typeof ru2 = {
   checkout: {
     title: "Тапсырысты рәсімдеу", empty: "Себет бос",
     recipient: "Алушы", name: "Алушының аты", phone: "Алушының телефоны", address: "Жеткізу мекенжайы", addressPh: "Көше, үй, пәтер, кіреберіс",
-    date: "Күні", time: "Уақыты", comment: "Дүкенге пікір", commentPh: "Мысалы: «Туған күніңмен!» деген ашықхат",
+    date: "Күні", time: "Уақыты", comment: "Дүкенге пікір", commentPh: "Мысалы: алушыға бір сағат бұрын қоңырау шалу",
     payment: "Төлем тәсілі", soon: "жақында", yourOrder: "Сіздің тапсырысыңыз", total: "Барлығы", sending: "Жіберілуде…", confirm: "Тапсырысты растау",
+    postcard: "Ашықхат", postcardNone: "Ашықхатсыз", postcardFree: "тегін", postcardText: "Ашықхат мәтіні", postcardTextPh: "Мысалы: Туған күніңмен! Сені жақсы көремін",
   },
   account: {
     title: "Менің тапсырыстарым",
@@ -461,8 +463,9 @@ const en2: typeof ru2 = {
   checkout: {
     title: "Checkout", empty: "Your cart is empty",
     recipient: "Recipient", name: "Recipient name", phone: "Recipient phone", address: "Delivery address", addressPh: "Street, building, flat, entrance",
-    date: "Date", time: "Time", comment: "Note for the shop", commentPh: "For example: a card saying “Happy birthday!”",
+    date: "Date", time: "Time", comment: "Note for the shop", commentPh: "For example: call the recipient an hour before",
     payment: "Payment method", soon: "soon", yourOrder: "Your order", total: "Total", sending: "Sending…", confirm: "Place order",
+    postcard: "Greeting card", postcardNone: "No card", postcardFree: "free", postcardText: "Card message", postcardTextPh: "For example: Happy birthday! Love you",
   },
   account: {
     title: "My orders",

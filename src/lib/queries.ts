@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, avg, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { bouquets, items, photos, reviews, shops, type Photo } from "@/db/schema";
+import { bouquets, items, photos, postcards, reviews, shops, type Photo } from "@/db/schema";
 import { fileUrl } from "./storage";
 import type { PhotoView, CatalogItem } from "./types";
 export type { PhotoView, CatalogItem };
@@ -52,6 +52,16 @@ export async function listShops(category?: string) {
       bouquets: cnt.get(s.id) ?? 0,
     }))
     .sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+}
+
+/** Открытки магазинов. owner=true — все, с неодобренными фото (для кабинета). */
+export async function shopPostcards(shopIds: string[], owner = false) {
+  if (!shopIds.length) return [];
+  const rows = await db.select().from(postcards)
+    .where(owner ? inArray(postcards.shopId, shopIds) : and(inArray(postcards.shopId, shopIds), eq(postcards.isActive, true)))
+    .orderBy(asc(postcards.price), asc(postcards.name));
+  const ph = await photosByIds(rows.map((r) => r.photoId));
+  return rows.map((r) => ({ ...r, photoRow: r.photoId ? ph.get(r.photoId) ?? null : null, photo: photoView(r.photoId ? ph.get(r.photoId) : null, owner) }));
 }
 
 /** Всё, что нужно витрине и конструктору магазина. */

@@ -73,6 +73,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </div>
             </li>
           ))}
+          {o.postcardName && (
+            <li className="flex gap-4 py-3">
+              <span className="grid h-24 w-20 flex-none place-items-center rounded-xl bg-blush text-2xl" aria-hidden>✉</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between gap-3"><b>{d.checkout.postcard}: {o.postcardName}</b><span className="font-semibold">{o.postcardPrice ? money(o.postcardPrice) : d.checkout.postcardFree}</span></div>
+                {o.postcardText && <p className="mt-1 whitespace-pre-line text-sm italic text-muted">«{o.postcardText}»</p>}
+              </div>
+            </li>
+          )}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <span className="text-lg font-extrabold">{money(o.total)}</span>

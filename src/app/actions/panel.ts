@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { bouquets, items, orders, shops } from "@/db/schema";
+import { bouquets, items, orders, postcards, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 
 export type ActionResult = { error?: string; ok?: string } | undefined;
@@ -115,6 +115,38 @@ export async function deleteBouquet(shopId: string, id: string): Promise<ActionR
   try {
     await assertShopAccess(shopId);
     await db.delete(bouquets).where(and(eq(bouquets.id, id), eq(bouquets.shopId, shopId)));
+    return done("Удалено");
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Открытки ---------- */
+
+const postcardSchema = z.object({
+  name: z.string().trim().min(2, "Название — минимум 2 символа").max(60),
+  price: money,
+  isActive: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+});
+
+export async function savePostcard(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const data = postcardSchema.parse({ name: fd.get("name"), price: fd.get("price") || 0, isActive: fd.get("isActive") });
+    const id = String(fd.get("id") ?? "");
+    if (id) {
+      const r = await db.update(postcards).set(data).where(and(eq(postcards.id, id), eq(postcards.shopId, shopId))).returning({ id: postcards.id });
+      if (!r.length) return { error: "Открытка не найдена" };
+      return done();
+    }
+    await db.insert(postcards).values({ ...data, shopId });
+    return done("Открытка добавлена");
+  } catch (e) { return fail(e); }
+}
+
+export async function deletePostcard(shopId: string, id: string): Promise<ActionResult> {
+  try {
+    await assertShopAccess(shopId);
+    await db.delete(postcards).where(and(eq(postcards.id, id), eq(postcards.shopId, shopId)));
     return done("Удалено");
   } catch (e) { return fail(e); }
 }

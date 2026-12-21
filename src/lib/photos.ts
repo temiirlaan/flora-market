@@ -10,7 +10,7 @@ export { UserError };
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 const OK_FORMATS = new Set(["jpeg", "png", "webp", "heif", "avif"]);
 
-export type PhotoPurpose = "item" | "bouquet" | "logo";
+export type PhotoPurpose = "item" | "bouquet" | "logo" | "postcard";
 
 /**
  * Принимает файл, сохраняет оригинал и ставит в обработку.

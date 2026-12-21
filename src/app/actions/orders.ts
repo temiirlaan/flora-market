@@ -5,12 +5,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
 import { db } from "@/db";
-import { bouquets, items, orderItems, orders, photos, reviews, shops } from "@/db/schema";
+import { bouquets, items, orderItems, orders, photos, postcards, reviews, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { describe } from "@/lib/describe";
 import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
 import { saveFile } from "@/lib/storage";
 import { PAYMENT_METHODS } from "@/lib/format";
+import { shopPostcards } from "@/lib/queries";
 
 const compositionSchema = z.object({
   flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
@@ -35,7 +36,20 @@ const orderSchema = z.object({
     title: z.string().max(120),
     clientPrice: z.number(),
   })).min(1, "Корзина пуста").max(30),
+  postcards: z.array(z.object({
+    shopId: z.string().uuid(),
+    postcardId: z.string().uuid(),
+    text: z.string().trim().max(300, "Текст открытки — не больше 300 символов"),
+  })).max(30).default([]),
 });
+
+/** Активные открытки магазинов из корзины — для выбора при оформлении. */
+export async function checkoutPostcards(shopIds: unknown) {
+  const ids = z.array(z.string().uuid()).max(30).safeParse(shopIds);
+  if (!ids.success) return [];
+  const rows = await shopPostcards(ids.data);
+  return rows.map((r) => ({ id: r.id, shopId: r.shopId, name: r.name, price: r.price, photo: r.photo?.url ?? null }));
+}
 
 async function savePreview(preview: string | null): Promise<string | null> {
   if (!preview?.startsWith("data:image/")) return null;
@@ -95,15 +109,28 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
       price, qty: l.qty, previewPath,
     });
   }
+  // Открытки: проверяем, что открытка принадлежит магазину и сейчас доступна; цену берём из базы.
+  const pcIds = d.postcards.map((p) => p.postcardId);
+  const pcRows = pcIds.length ? await db.select().from(postcards).where(and(inArray(postcards.id, pcIds), eq(postcards.isActive, true))) : [];
+  const pcByShop = new Map<string, { id: string; name: string; price: number; text: string }>();
+  for (const p of d.postcards) {
+    if (!shopIds.includes(p.shopId) || pcByShop.has(p.shopId)) continue;
+    const row = pcRows.find((r) => r.id === p.postcardId && r.shopId === p.shopId);
+    if (!row) return { error: "Выбранной открытки больше нет в магазине. Выберите другую" };
+    pcByShop.set(p.shopId, { id: row.id, name: row.name, price: row.price, text: p.text });
+  }
+
   if (changedPrice) return { error: "Магазин обновил цены. Откройте корзину, удалите изменившиеся букеты и добавьте их снова" };
 
   await db.transaction(async (tx) => {
     for (const shopId of shopIds) {
       const mine = prepared.filter((p) => p.shopId === shopId);
-      const total = mine.reduce((a, p) => a + p.price * p.qty, 0);
+      const pc = pcByShop.get(shopId);
+      const total = mine.reduce((a, p) => a + p.price * p.qty, 0) + (pc?.price ?? 0);
       const [o] = await tx.insert(orders).values({
         customerId: user.id, shopId, total, recipientName: d.recipientName, phone: d.phone, address: d.address,
         deliveryDate: d.deliveryDate, deliveryTime: d.deliveryTime, comment: d.comment.trim(), paymentMethod: d.paymentMethod,
+        ...(pc ? { postcardId: pc.id, postcardName: pc.name, postcardPrice: pc.price, postcardText: pc.text } : {}),
       }).returning();
       await tx.insert(orderItems).values(mine.map((p) => ({ orderId: o.id, title: p.title, config: p.config, lines: p.lines, price: p.price, qty: p.qty, previewPath: p.previewPath })));
     }

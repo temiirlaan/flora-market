@@ -132,6 +132,45 @@ test.describe.serial("Покупатель → магазин → отзыв", (
     await expect(page.getByText(`Разобрались, извините ${run}`)).toBeVisible();
     await expect(page.getByText("Есть ответ")).toBeVisible();
   });
+
+  test("магазин добавляет открытку, покупатель заказывает её с текстом", async ({ page }) => {
+    const pc = `Открытка ${run}`;
+    await login(page, "orange@flora.kz", "Shop12345");
+    await page.goto("/panel/postcards");
+    await page.getByRole("button", { name: "+ Добавить открытку" }).click();
+    await page.getByLabel("Название").fill(pc);
+    await page.getByLabel("Цена, ₸ (0 — бесплатно)").fill("500");
+    await page.getByRole("button", { name: "Добавить открытку" }).click();
+    await expect(page.getByLabel("Название").and(page.locator(`[value="${pc}"]`))).toBeVisible();
+    await page.goto("/");
+    await logout(page);
+
+    await login(page, customer.email, customer.password);
+    await page.goto("/s/orange");
+    await page.getByRole("button", { name: /Нежность/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Добавить в корзину" }).click();
+    await page.goto("/checkout");
+    const totalBefore = Number((await page.locator("aside").getByText(/₸/).last().textContent())!.replace(/\D/g, ""));
+    await page.getByRole("button", { name: new RegExp(pc) }).click();
+    await page.getByLabel("Текст открытки").fill(`С днём рождения, мама! ${run}`);
+    await expect(page.locator("aside").getByText(`Открытка: ${pc}`)).toBeVisible();
+    const totalAfter = Number((await page.locator("aside").getByText(/₸/).last().textContent())!.replace(/\D/g, ""));
+    expect(totalAfter - totalBefore).toBe(500);
+    await page.getByLabel("Адрес доставки").fill("Алматы, ул. Тестовая, 3");
+    await page.getByRole("button", { name: "Подтвердить заказ" }).click();
+    await page.waitForURL(/\/account\?placed=1/);
+    const card = page.locator("article").first();
+    await expect(card.getByText(`Открытка: ${pc}`)).toBeVisible();
+    const no = (await card.getByRole("heading", { name: /Заказ №\d+/ }).textContent())!.match(/\d+/)![0];
+    await page.goto("/");
+    await logout(page);
+
+    await login(page, "orange@flora.kz", "Shop12345");
+    await page.waitForURL("/panel");
+    const order = page.locator("article").filter({ has: page.getByRole("heading", { name: `№${no}`, exact: true }) });
+    await expect(order.getByText(pc)).toBeVisible();
+    await expect(order.getByText(`«С днём рождения, мама! ${run}»`)).toBeVisible();
+  });
 });
 
 test.describe.serial("Админ и новый магазин", () => {

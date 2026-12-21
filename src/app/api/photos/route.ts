@@ -1,13 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { bouquets, items, photos, shops } from "@/db/schema";
+import { bouquets, items, photos, postcards, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { acceptUpload, UserError } from "@/lib/photos";
 import { removeStored } from "@/lib/storage";
 
 const json = (b: unknown, status = 200) => Response.json(b, { status });
 
-/** Загрузка фото для цветка/обёртки/ленты, готового букета или логотипа магазина. */
+/** Загрузка фото для цветка/обёртки/ленты, готового букета, открытки или логотипа магазина. */
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return json({ error: "Нужен вход" }, 401);
@@ -31,14 +31,19 @@ export async function POST(req: Request) {
     const b = await db.query.bouquets.findFirst({ where: and(eq(bouquets.id, targetId), eq(bouquets.shopId, shopId)) });
     if (!b) return json({ error: "Букет не найден" }, 404);
     oldPhotoId = b.photoId;
+  } else if (target === "postcard") {
+    const pc = await db.query.postcards.findFirst({ where: and(eq(postcards.id, targetId), eq(postcards.shopId, shopId)) });
+    if (!pc) return json({ error: "Открытка не найдена" }, 404);
+    oldPhotoId = pc.photoId;
   } else if (target === "logo") {
     oldPhotoId = shop.logoPhotoId;
   } else return json({ error: "Неизвестная цель" }, 400);
 
   try {
-    const p = await acceptUpload(file, { shopId, purpose: target === "logo" ? "logo" : target === "bouquet" ? "bouquet" : "item", cutout: target === "item" });
+    const p = await acceptUpload(file, { shopId, purpose: target === "logo" ? "logo" : target === "bouquet" ? "bouquet" : target === "postcard" ? "postcard" : "item", cutout: target === "item" });
     if (target === "item") await db.update(items).set({ photoId: p.id }).where(eq(items.id, targetId));
     else if (target === "bouquet") await db.update(bouquets).set({ photoId: p.id }).where(eq(bouquets.id, targetId));
+    else if (target === "postcard") await db.update(postcards).set({ photoId: p.id }).where(eq(postcards.id, targetId));
     else await db.update(shops).set({ logoPhotoId: p.id }).where(eq(shops.id, shopId));
     if (oldPhotoId) {
       const old = await db.query.photos.findFirst({ where: eq(photos.id, oldPhotoId) });

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-type Props = { shopId: string; target: "item" | "bouquet" | "logo"; targetId?: string; label?: string; compact?: boolean };
+type Props = { shopId: string; target: "item" | "bouquet" | "logo" | "postcard"; targetId?: string; label?: string; compact?: boolean };
 
 /** Кнопка загрузки фото: отправляет файл, ждёт обработку ИИ и обновляет страницу. */
 export function PhotoUpload({ shopId, target, targetId = "", label = "Загрузить фото", compact }: Props) {

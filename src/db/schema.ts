@@ -96,6 +96,17 @@ export const bouquets = pgTable("bouquets", {
   sort: integer("sort").notNull().default(0),
 }, (t) => [index("bouquets_shop_idx").on(t.shopId)]);
 
+/** Открытки, которые магазин по желанию предлагает к заказу. */
+export const postcards = pgTable("postcards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  price: integer("price").notNull().default(0),
+  photoId: uuid("photo_id"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("postcards_shop_idx").on(t.shopId)]);
+
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   number: serial("number").notNull(),
@@ -111,6 +122,11 @@ export const orders = pgTable("orders", {
   comment: text("comment").notNull().default(""),
   shopNote: text("shop_note").notNull().default(""),
   paymentMethod: paymentMethodEnum("payment_method").notNull().default("cash"),
+  // Открытка: название и цена копируются в заказ, чтобы не меняться вместе с каталогом
+  postcardId: uuid("postcard_id").references(() => postcards.id, { onDelete: "set null" }),
+  postcardName: text("postcard_name").notNull().default(""),
+  postcardPrice: integer("postcard_price").notNull().default(0),
+  postcardText: text("postcard_text").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("orders_shop_idx").on(t.shopId), index("orders_customer_idx").on(t.customerId)]);
@@ -170,4 +186,5 @@ export type Item = typeof items.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type Bouquet = typeof bouquets.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Postcard = typeof postcards.$inferSelect;
 export type Role = User["role"];
