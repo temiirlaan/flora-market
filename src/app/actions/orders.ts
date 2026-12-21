@@ -10,6 +10,7 @@ import { getUser } from "@/lib/auth";
 import { describe } from "@/lib/describe";
 import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
 import { saveFile } from "@/lib/storage";
+import { PAYMENT_METHODS } from "@/lib/format";
 
 const compositionSchema = z.object({
   flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
@@ -24,6 +25,7 @@ const orderSchema = z.object({
   deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Выберите дату"),
   deliveryTime: z.string().min(3).max(40),
   comment: z.string().max(500),
+  paymentMethod: z.enum(["cash", "card", "apple_pay", "google_pay"]).default("cash"),
   lines: z.array(z.object({
     shopId: z.string().uuid(),
     bouquetId: z.string().uuid().nullable(),
@@ -53,6 +55,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
+  if (!PAYMENT_METHODS[d.paymentMethod].available) return { error: "Этот способ оплаты пока недоступен. Выберите оплату наличными" };
   const date = new Date(d.deliveryDate + "T23:59:59+05:00");
   if (Number.isNaN(date.getTime()) || date.getTime() < Date.now()) return { error: "Дата доставки уже прошла" };
 
@@ -100,7 +103,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
       const total = mine.reduce((a, p) => a + p.price * p.qty, 0);
       const [o] = await tx.insert(orders).values({
         customerId: user.id, shopId, total, recipientName: d.recipientName, phone: d.phone, address: d.address,
-        deliveryDate: d.deliveryDate, deliveryTime: d.deliveryTime, comment: d.comment.trim(),
+        deliveryDate: d.deliveryDate, deliveryTime: d.deliveryTime, comment: d.comment.trim(), paymentMethod: d.paymentMethod,
       }).returning();
       await tx.insert(orderItems).values(mine.map((p) => ({ orderId: o.id, title: p.title, config: p.config, lines: p.lines, price: p.price, qty: p.qty, previewPath: p.previewPath })));
     }

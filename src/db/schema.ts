@@ -8,6 +8,7 @@ export const shopStatusEnum = pgEnum("shop_status", ["pending", "active", "hidde
 export const itemKindEnum = pgEnum("item_kind", ["flower", "wrapper", "ribbon"]);
 export const photoStatusEnum = pgEnum("photo_status", ["processing", "ready", "failed"]);
 export const moderationEnum = pgEnum("moderation", ["pending", "approved", "rejected"]);
+export const paymentMethodEnum = pgEnum("payment_method", ["cash", "card", "apple_pay", "google_pay"]);
 export const orderStatusEnum = pgEnum("order_status", [
   "new", "accepted", "in_progress", "delivering", "completed", "rejected", "cancelled",
 ]);
@@ -43,6 +44,12 @@ export const shops = pgTable("shops", {
   doubleLayerPrice: integer("double_layer_price").notNull().default(400),
   ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
   status: shopStatusEnum("status").notNull().default("pending"),
+  // Реквизиты для выплат магазину. Заполняет магазин в кабинете, видит админ.
+  payoutKaspiPhone: text("payout_kaspi_phone").notNull().default(""),
+  payoutIban: text("payout_iban").notNull().default(""),
+  payoutBank: text("payout_bank").notNull().default(""),
+  payoutTaxId: text("payout_tax_id").notNull().default(""), // ИИН или БИН
+  payoutRecipient: text("payout_recipient").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("shops_slug_idx").on(t.slug), index("shops_owner_idx").on(t.ownerId)]);
 
@@ -103,6 +110,7 @@ export const orders = pgTable("orders", {
   deliveryTime: text("delivery_time").notNull(),
   comment: text("comment").notNull().default(""),
   shopNote: text("shop_note").notNull().default(""),
+  paymentMethod: paymentMethodEnum("payment_method").notNull().default("cash"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("orders_shop_idx").on(t.shopId), index("orders_customer_idx").on(t.customerId)]);

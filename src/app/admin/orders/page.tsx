@@ -26,7 +26,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageTitle>Все заказы</PageTitle>
+      <PageTitle hint="Заказы всех магазинов. Фильтруйте по статусу и магазину. Админ может менять статус любого заказа.">Все заказы</PageTitle>
       <div className="mb-3 flex flex-wrap gap-2">
         <Link href={q({ status: undefined })} className="chip" aria-pressed={!status}>Все</Link>
         {Object.entries(ORDER_STATUS).map(([k, v]) => <Link key={k} href={q({ status: k })} className="chip" aria-pressed={status === k}>{v.label}</Link>)}

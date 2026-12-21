@@ -129,6 +129,7 @@ test.describe.serial("Админ и новый магазин", () => {
     await expect(page.getByText(`Пользователь ${owner.email} создан`)).toBeVisible();
 
     await page.goto("/admin/shops");
+    await page.getByText("+ Подключить магазин вручную").click();
     await page.getByLabel("Название").fill(shopName);
     await page.getByLabel("Почта владельца").fill(owner.email);
     await page.getByLabel("Адрес").fill("Алматы, ул. Проверочная, 5");

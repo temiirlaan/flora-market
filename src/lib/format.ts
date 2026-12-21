@@ -18,6 +18,15 @@ export const ORDER_STATUS: Record<string, { label: string; tone: "new" | "work" 
   cancelled: { label: "Отменён", tone: "bad" },
 };
 
+/** Способы оплаты. available: false — показываем как «скоро», пока не подключён платёжный сервис. */
+export const PAYMENT_METHODS = {
+  cash: { label: "Наличными курьеру", short: "наличными при получении", available: true },
+  card: { label: "Банковской картой", short: "картой", available: false },
+  apple_pay: { label: "Apple Pay", short: "Apple Pay", available: false },
+  google_pay: { label: "Google Pay", short: "Google Pay", available: false },
+} as const;
+export type PaymentMethod = keyof typeof PAYMENT_METHODS;
+
 export const DELIVERY_SLOTS = ["09:00–12:00", "12:00–15:00", "15:00–18:00", "18:00–21:00"];
 
 export function plural(n: number, one: string, few: string, many: string) {

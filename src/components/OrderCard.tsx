@@ -1,4 +1,4 @@
-import { money, ORDER_STATUS } from "@/lib/format";
+import { money, ORDER_STATUS, PAYMENT_METHODS } from "@/lib/format";
 import { fileUrl } from "@/lib/storage";
 import type { Order } from "@/db/schema";
 import { OrderActions } from "./OrderActions";
@@ -38,6 +38,7 @@ export function OrderCard({ o, items, shopId, shopName, admin }: { o: Order; ite
           <div><span className="text-muted">Получатель: </span>{o.recipientName}</div>
           <div><span className="text-muted">Телефон: </span><a className="link" href={`tel:${o.phone.replace(/[^+\d]/g, "")}`}>{o.phone}</a></div>
           <div><span className="text-muted">Адрес: </span>{o.address}</div>
+          <div><span className="text-muted">Оплата: </span>{PAYMENT_METHODS[o.paymentMethod].label}</div>
           {o.comment && <div><span className="text-muted">Комментарий: </span>{o.comment}</div>}
           {o.shopNote && <div><span className="text-muted">Ответ магазина: </span>{o.shopNote}</div>}
           <div className="mt-auto border-t border-line pt-2 text-lg font-extrabold">{money(o.total)}</div>

@@ -141,6 +141,43 @@ export async function saveProfile(_: ActionResult, fd: FormData): Promise<Action
   } catch (e) { return fail(e); }
 }
 
+/* ---------- Реквизиты для выплат ---------- */
+
+const optional = <T extends z.ZodTypeAny>(schema: T) => z.union([z.literal(""), schema]);
+const payoutSchema = z.object({
+  payoutKaspiPhone: optional(z.string().regex(/^\+77\d{9}$/, "Номер Kaspi в формате +7 7XX XXX XX XX")),
+  payoutIban: optional(z.string().regex(/^KZ[0-9A-Z]{18}$/, "IBAN: KZ и ещё 18 символов, всего 20")),
+  payoutBank: z.string().max(80),
+  payoutTaxId: optional(z.string().regex(/^\d{12}$/, "ИИН или БИН — 12 цифр")),
+  payoutRecipient: z.string().max(120),
+});
+
+/** «8 707 123-45-67», «+7(707)1234567» → «+77071234567». */
+const normalizePhone = (v: string) => {
+  const d = v.replace(/[^\d+]/g, "");
+  return d.startsWith("8") && d.length === 11 ? `+7${d.slice(1)}` : d.startsWith("7") && d.length === 11 ? `+${d}` : d;
+};
+
+export async function savePayout(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const raw = (k: string) => String(fd.get(k) ?? "").trim();
+    const data = payoutSchema.parse({
+      payoutKaspiPhone: normalizePhone(raw("payoutKaspiPhone")),
+      payoutIban: raw("payoutIban").replace(/\s/g, "").toUpperCase(),
+      payoutBank: raw("payoutBank"),
+      payoutTaxId: raw("payoutTaxId").replace(/\s/g, ""),
+      payoutRecipient: raw("payoutRecipient"),
+    });
+    if (!data.payoutKaspiPhone && !data.payoutIban) throw new Error("Укажите номер Kaspi или IBAN, чтобы мы могли переводить деньги");
+    await db.update(shops).set(data).where(eq(shops.id, shopId));
+    revalidatePath("/panel", "layout");
+    revalidatePath("/admin", "layout");
+    return { ok: "Реквизиты сохранены" };
+  } catch (e) { return fail(e); }
+}
+
 /* ---------- Заказы ---------- */
 
 const NEXT: Record<string, string[]> = {

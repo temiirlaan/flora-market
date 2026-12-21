@@ -21,7 +21,7 @@ export default async function ModerationPage() {
 
   return (
     <>
-      <PageTitle>Модерация фото</PageTitle>
+      <PageTitle hint="ИИ уже убрал фон. Проверьте, что фото чистое и подходит: после одобрения оно появится в конструкторе и на витрине.">Модерация фото</PageTitle>
       <p className="-mt-3 mb-5 max-w-2xl text-muted">Фото уже обработаны: фон убран, цвет выровнен. Проверьте, что на фото именно товар, без чужих водяных знаков и посторонних предметов.</p>
       {!list.length && <Empty title="Все фото проверены" text="Новые фото магазинов появятся здесь после обработки." />}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">

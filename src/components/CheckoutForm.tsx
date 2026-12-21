@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { placeOrder } from "@/app/actions/orders";
 import { cart, useCart } from "@/lib/cart";
-import { DELIVERY_SLOTS, money } from "@/lib/format";
+import { DELIVERY_SLOTS, money, PAYMENT_METHODS, type PaymentMethod } from "@/lib/format";
 import { groupByShop, LinePreview } from "./CartView";
 import { Empty, Notice } from "./ui";
 
@@ -33,6 +33,7 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
         deliveryDate: String(fd.get("deliveryDate") ?? ""),
         deliveryTime: String(fd.get("deliveryTime") ?? ""),
         comment: String(fd.get("comment") ?? ""),
+        paymentMethod: String(fd.get("paymentMethod") ?? "cash"),
         lines: lines.map((l) => ({ shopId: l.shopId, bouquetId: l.bouquetId, composition: l.composition, qty: l.qty, preview: l.preview, title: l.title, clientPrice: l.price })),
       });
       if (res.error) { setError(res.error); return; }
@@ -57,7 +58,20 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
           </label>
           <label className="field sm:col-span-2"><span>Комментарий для магазина</span><textarea name="comment" className="textarea" maxLength={500} placeholder="Например: открытка с текстом «С днём рождения!»" /></label>
         </section>
-        <p className="text-sm text-muted">Оплата при получении. Онлайн-оплата (Kaspi Pay) появится позже.</p>
+        <fieldset className="panel grid gap-2 p-5 sm:grid-cols-2">
+          <legend className="sr">Способ оплаты</legend>
+          <h2 className="text-lg font-extrabold sm:col-span-2" aria-hidden>Способ оплаты</h2>
+          {(Object.keys(PAYMENT_METHODS) as PaymentMethod[]).map((k) => {
+            const m = PAYMENT_METHODS[k];
+            return (
+              <label key={k} className={`flex items-center gap-3 rounded-2xl border border-line px-4 py-3 ${m.available ? "cursor-pointer has-[:checked]:border-berry has-[:checked]:bg-blush" : "opacity-55"}`}>
+                <input type="radio" name="paymentMethod" value={k} defaultChecked={k === "cash"} disabled={!m.available} className="accent-berry" />
+                <span className="flex-1 font-semibold">{m.label}</span>
+                {!m.available && <span className="badge badge-muted">скоро</span>}
+              </label>
+            );
+          })}
+        </fieldset>
       </div>
       <aside className="panel h-fit p-5 lg:sticky lg:top-20">
         <h2 className="text-lg font-extrabold">Ваш заказ</h2>

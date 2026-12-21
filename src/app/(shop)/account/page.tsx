@@ -3,7 +3,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { orderItems, orders, reviews, shops } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
-import { money, ORDER_STATUS, plural } from "@/lib/format";
+import { money, ORDER_STATUS, PAYMENT_METHODS, plural } from "@/lib/format";
 import { fileUrl } from "@/lib/storage";
 import { Empty, Notice } from "@/components/ui";
 import { CancelOrderButton, ReviewForm } from "@/components/AccountActions";
@@ -72,7 +72,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <span className="text-lg font-extrabold">{money(o.total)}</span>
-          <span className="text-sm text-muted">оплата при получении</span>
+          <span className="text-sm text-muted">оплата {PAYMENT_METHODS[o.paymentMethod].short}</span>
           <div className="ml-auto">{o.status === "new" && <CancelOrderButton id={o.id} />}</div>
         </div>
         {o.status === "completed" && (review

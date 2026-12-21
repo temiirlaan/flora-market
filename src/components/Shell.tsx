@@ -4,7 +4,7 @@ import { Logo } from "./Header";
 import { NavLink } from "./NavLink";
 
 export function Shell({ title, subtitle, nav, children, user }: {
-  title: string; subtitle?: React.ReactNode; nav: { href: string; label: string; badge?: number }[]; children: React.ReactNode;
+  title: string; subtitle?: React.ReactNode; nav: { href: string; label: string; badge?: number; icon?: React.ReactNode }[]; children: React.ReactNode;
   user: { name: string; email: string };
 }) {
   return (
@@ -31,18 +31,22 @@ export function Shell({ title, subtitle, nav, children, user }: {
   );
 }
 
-export function PageTitle({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
+export function PageTitle({ children, actions, hint }: { children: React.ReactNode; actions?: React.ReactNode; hint?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-extrabold">{children}</h1>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-extrabold">{children}</h1>
+        {hint && <p className="mt-1 max-w-2xl text-sm text-muted">{hint}</p>}
+      </div>
       {actions}
     </div>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+export function Stat({ label, value, hint, icon }: { label: string; value: React.ReactNode; hint?: string; icon?: React.ReactNode }) {
   return (
     <div className="panel p-5">
+      {icon && <div className="mb-3 grid h-10 w-10 place-items-center rounded-2xl bg-blush text-berry">{icon}</div>}
       <div className="text-sm text-muted">{label}</div>
       <div className="mt-1 text-2xl font-extrabold">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
