@@ -61,8 +61,8 @@ export type OrderNotice = {
   postcardText?: string;
 };
 
-/** Текст сообщения о новом заказе (HTML-разметка Telegram). */
-export function orderMessage(o: OrderNotice, panelUrl?: string) {
+/** Текст сообщения о новом заказе (HTML-разметка Telegram). Ссылка на кабинет — кнопкой, см. linkButton. */
+export function orderMessage(o: OrderNotice) {
   const date = new Date(o.deliveryDate + "T12:00:00+05:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "Asia/Almaty" });
   const lines = [
     `🌸 <b>Новый заказ №${o.number}</b> · ${esc(money(o.total))}`,
@@ -74,20 +74,39 @@ export function orderMessage(o: OrderNotice, panelUrl?: string) {
     `📍 ${esc(o.address)}`,
     `👤 ${esc(o.recipientName)}, ${esc(o.phone)}`,
     ...(o.comment ? [`💬 ${esc(o.comment)}`] : []),
-    ...(panelUrl ? ["", `<a href="${esc(panelUrl)}">Открыть в кабинете</a>`] : []),
   ];
   return lines.join("\n");
 }
 
+export type LinkButton = { text: string; url: string };
+
+/**
+ * Кнопка-ссылка под сообщением. Telegram принимает в кнопках только публичные адреса:
+ * с localhost или IP сообщение целиком отклоняется, поэтому такие адреса пропускаем.
+ */
+export function linkButton(text: string, url: string | undefined): LinkButton | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    const local = u.hostname === "localhost" || /^[\d.]+$/.test(u.hostname) || !u.hostname.includes(".");
+    return (u.protocol === "https:" || u.protocol === "http:") && !local ? { text, url: u.toString() } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Отправка сообщения. Ошибки не пробрасываем: уведомление не должно ломать заказ. */
-export async function sendTelegram(chatId: string, text: string): Promise<boolean> {
+export async function sendTelegram(chatId: string, text: string, button?: LinkButton): Promise<boolean> {
   const cfg = telegramConfig();
   if (!cfg || !chatId) return false;
   try {
     const res = await fetch(`${API}/bot${cfg.token}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
+      body: JSON.stringify({
+        chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true,
+        ...(button ? { reply_markup: { inline_keyboard: [[button]] } } : {}),
+      }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.error("telegram sendMessage", res.status, await res.text().catch(() => ""));
