@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { plural } from "@/lib/format";
+import { DICTS, type Lang } from "@/lib/i18n/dict";
 import type { PhotoView } from "@/lib/types";
 
-export function Rating({ value, count, size = "sm" }: { value: number; count: number; size?: "sm" | "md" }) {
-  if (!count) return <span className="text-sm text-muted">Пока без отзывов</span>;
+/** lang не передан — тексты по-русски (кабинет и админка пока только на русском). */
+export function Rating({ value, count, size = "sm", lang }: { value: number; count: number; size?: "sm" | "md"; lang?: Lang }) {
+  const t = lang ? DICTS[lang] : null;
+  if (!count) return <span className="text-sm text-muted">{t ? t.noReviews : "Пока без отзывов"}</span>;
   return (
     <span className={`inline-flex items-center gap-1.5 ${size === "md" ? "text-[15px]" : "text-sm"}`}>
       <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden><path fill="#e0a21a" d="m10 1.6 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.5l-5.1 2.8L6 11.6l-4.3-4 5.8-.7z" /></svg>
       <b>{value.toFixed(1)}</b>
-      <span className="text-muted">· {count} {plural(count, "отзыв", "отзыва", "отзывов")}</span>
+      <span className="text-muted">· {t ? t.reviews(count) : `${count} ${plural(count, "отзыв", "отзыва", "отзывов")}`}</span>
     </span>
   );
 }

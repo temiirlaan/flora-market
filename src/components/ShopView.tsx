@@ -7,6 +7,7 @@ import { cart } from "@/lib/cart";
 import { snapshotComposition } from "@/lib/bouquet-render";
 import { describe } from "@/lib/describe";
 import { money } from "@/lib/format";
+import { useDict } from "@/lib/i18n/client";
 import type { CatalogItem, ReadyBouquet } from "@/lib/types";
 
 type ShopInfo = { id: string; slug: string; name: string };
@@ -16,12 +17,13 @@ function BouquetImage({ b, items }: { b: ReadyBouquet; items: CatalogItem[] }) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={b.photo.url} alt={b.name} className="aspect-[5/6] w-full object-cover" loading="lazy" />;
   }
-  return <div className="bg-[radial-gradient(circle_at_50%_35%,#fff,#fde9e4)]"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
+  return <div className="bg-stage"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
 }
 
 export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: CatalogItem[]; bouquets: ReadyBouquet[] }) {
   const [open, setOpen] = useState<ReadyBouquet | null>(null);
   const [added, setAdded] = useState(false);
+  const t = useDict().shopView;
 
   useEffect(() => {
     if (!open) return;
@@ -57,12 +59,12 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
           ))}
         </div>
       ) : (
-        <p className="panel p-6 text-muted">У магазина пока нет готовых букетов — соберите свой в конструкторе.</p>
+        <p className="panel p-6 text-muted">{t.empty}</p>
       )}
 
       <Link href={`/s/${shop.slug}/build`} className="btn btn-lg fixed bottom-5 right-[max(20px,calc(50%-580px))] z-20 shadow-[0_10px_30px_rgba(158,42,85,0.35)]">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
-        Создать свой букет
+        {t.create}
       </Link>
 
       {open && (
@@ -73,11 +75,11 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
               <div className="flex flex-col gap-4 p-6">
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="text-2xl font-extrabold">{open.name}</h2>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(null)} aria-label="Закрыть">✕</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(null)} aria-label={t.close}>✕</button>
                 </div>
                 {open.description && <p className="text-muted">{open.description}</p>}
                 <div>
-                  <h3 className="text-sm font-semibold text-muted">Состав</h3>
+                  <h3 className="text-sm font-semibold text-muted">{t.composition}</h3>
                   <ul className="mt-2 space-y-1 text-[15px]">
                     {describe(open.composition, items).map((l) => <li key={l}>{l}</li>)}
                   </ul>
@@ -85,9 +87,9 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
                 <div className="mt-auto text-2xl font-extrabold">{money(open.price)}</div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <button type="button" className={`btn btn-lg flex-1 ${added ? "btn-sage" : ""}`} onClick={() => addToCart(open)} disabled={added}>
-                    {added ? "Добавлено в корзину" : "Добавить в корзину"}
+                    {added ? t.added : t.add}
                   </button>
-                  <Link href={`/s/${shop.slug}/build?from=${open.id}`} className="btn btn-lg btn-ghost flex-1">Изменить в конструкторе</Link>
+                  <Link href={`/s/${shop.slug}/build?from=${open.id}`} className="btn btn-lg btn-ghost flex-1">{t.edit}</Link>
                 </div>
               </div>
             </div>

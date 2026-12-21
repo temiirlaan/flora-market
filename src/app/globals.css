@@ -27,6 +27,64 @@
   --color-amber-soft: #fff1cc;
   --color-danger: #b3261e;
   --color-danger-soft: #fbe9e7;
+  --color-on-berry: #ffffff;   /* текст на малиновых кнопках и счётчиках */
+  --color-sage-hover: #d3e7c1;
+  --color-stage-from: #ffffff; /* фон под букетом: центр и края */
+  --color-stage-to: #fde9e4;
+}
+
+/*
+  Тёмная тема «Какао-ночь»: тёмно-серый с тёплым оттенком вместо белого,
+  кнопки — мягкий пудрово-розовый с тёмным текстом, чтобы не резало глаз.
+  Включается cookie theme=dark (data-theme на <html>) или системной тёмной темой, если не выбрана светлая.
+*/
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #f2e9e6;
+  --color-muted: #b4a5a3;
+  --color-line: #3a3439;
+  --color-line-strong: #51484f;
+  --color-mist: #1d1a1e;
+  --color-paper: #28242a;
+  --color-berry: #e891ab;
+  --color-berry-dark: #f2aec2;
+  --color-blush: #43303a;
+  --color-sage: #b5d99c;
+  --color-sage-soft: #2f3d2a;
+  --color-sage-hover: #3a4b33;
+  --color-butter: #e3bd5c;
+  --color-amber: #f0c672;
+  --color-amber-soft: #3b3222;
+  --color-danger: #ff9a90;
+  --color-danger-soft: #45282a;
+  --color-on-berry: #2b1720;
+  --color-stage-from: #3b3238;
+  --color-stage-to: #252126;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ink: #f2e9e6;
+    --color-muted: #b4a5a3;
+    --color-line: #3a3439;
+    --color-line-strong: #51484f;
+    --color-mist: #1d1a1e;
+    --color-paper: #28242a;
+    --color-berry: #e891ab;
+    --color-berry-dark: #f2aec2;
+    --color-blush: #43303a;
+    --color-sage: #b5d99c;
+    --color-sage-soft: #2f3d2a;
+    --color-sage-hover: #3a4b33;
+    --color-butter: #e3bd5c;
+    --color-amber: #f0c672;
+    --color-amber-soft: #3b3222;
+    --color-danger: #ff9a90;
+    --color-danger-soft: #45282a;
+    --color-on-berry: #2b1720;
+    --color-stage-from: #3b3238;
+    --color-stage-to: #252126;
+  }
 }
 
 @layer base {
@@ -55,7 +113,7 @@ h1, h2, h3 { letter-spacing: -0.01em; line-height: 1.15; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 44px; padding: 0 22px; border-radius: 999px; font-weight: 800; font-size: 15px;
-  background: var(--color-berry); color: #fff; border: 1px solid transparent; cursor: pointer;
+  background: var(--color-berry); color: var(--color-on-berry); border: 1px solid transparent; cursor: pointer;
   transition: background .15s;
   white-space: nowrap;
 }
@@ -66,7 +124,7 @@ h1, h2, h3 { letter-spacing: -0.01em; line-height: 1.15; }
 .btn-ghost { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-line); }
 .btn-ghost:hover { background: var(--color-mist); }
 .btn-sage { background: var(--color-sage-soft); color: var(--color-sage); }
-.btn-sage:hover { background: #d3e7c1; }
+.btn-sage:hover { background: var(--color-sage-hover); }
 .btn-danger { background: var(--color-paper); color: var(--color-danger); border-color: var(--color-danger-soft); }
 .btn-danger:hover { background: var(--color-danger-soft); }
 .link { color: var(--color-berry); font-weight: 600; }
@@ -116,13 +174,16 @@ h1, h2, h3 { letter-spacing: -0.01em; line-height: 1.15; }
 .notice-err { background: var(--color-danger-soft); color: var(--color-danger); }
 .notice-info { background: var(--color-blush); color: var(--color-berry-dark); }
 
-.skeleton { background: linear-gradient(90deg, #f6e6e1, #fdf3f0, #f6e6e1); background-size: 200% 100%; animation: sk 1.4s infinite; }
+.skeleton { background: linear-gradient(90deg, var(--color-line), var(--color-mist), var(--color-line)); background-size: 200% 100%; animation: sk 1.4s infinite; }
 @keyframes sk { to { background-position: -200% 0; } }
 
 .sheet-in { animation: sheet .22s ease-out; }
 @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
 .fade-in { animation: fade .18s ease-out; }
 @keyframes fade { from { opacity: 0; } }
+
+/* Фон-«сцена» под букетом */
+.bg-stage { background: radial-gradient(circle at 50% 35%, var(--color-stage-from) 0%, var(--color-stage-to) 75%); }
 
 /* Скрытый, но доступный текст */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

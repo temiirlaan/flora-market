@@ -1,10 +1,10 @@
 export const money = (n: number) => `${Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ")} ₸`;
 
 export const CATEGORIES = {
-  flowers: { title: "Цветы", short: "Букеты и композиции", active: true },
-  cakes: { title: "Торты", short: "Торты и бенто", active: false },
+  flowers: { title: "Цветочные", short: "Букеты и композиции", active: true },
+  cakes: { title: "Кондитерские", short: "Торты, бенто, десерты", active: false },
   bakery: { title: "Выпечка", short: "Пироги, эклеры, наборы", active: false },
-  other: { title: "Прочее", short: "Подарки и шары", active: false },
+  other: { title: "Другие", short: "Подарки и шары", active: false },
 } as const;
 export type CategoryKey = keyof typeof CATEGORIES;
 
@@ -17,6 +17,15 @@ export const ORDER_STATUS: Record<string, { label: string; tone: "new" | "work" 
   rejected: { label: "Отклонён магазином", tone: "bad" },
   cancelled: { label: "Отменён", tone: "bad" },
 };
+
+/** Способы оплаты. available: false — показываем как «скоро», пока не подключён платёжный сервис. */
+export const PAYMENT_METHODS = {
+  cash: { label: "Наличными курьеру", short: "наличными при получении", available: true },
+  card: { label: "Банковской картой", short: "картой", available: false },
+  apple_pay: { label: "Apple Pay", short: "Apple Pay", available: false },
+  google_pay: { label: "Google Pay", short: "Google Pay", available: false },
+} as const;
+export type PaymentMethod = keyof typeof PAYMENT_METHODS;
 
 export const DELIVERY_SLOTS = ["09:00–12:00", "12:00–15:00", "15:00–18:00", "18:00–21:00"];
 

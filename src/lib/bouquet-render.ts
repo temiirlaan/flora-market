@@ -20,6 +20,8 @@ export type RenderInput = {
   ribbon: RenderRibbon;
   doubleLayer: boolean;
   background?: string | null;
+  /** Подписи на холсте (язык и цвет темы). Без них — по-русски, цвет какао. */
+  text?: { empty: string; tooMany: (shown: number, total: number) => string; color: string };
 };
 
 const MAX_DRAWN = 90; // больше головок не видно глазу, а рисовать дорого
@@ -476,16 +478,16 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput)
   if (input.ribbon && drawn.length) ribbonBow(ctx, g.cx, g.bindY - 6, input.ribbon);
 
   if (!drawn.length) {
-    ctx.fillStyle = "#76574f";
+    ctx.fillStyle = input.text?.color ?? "#76574f";
     ctx.font = "600 20px 'Nunito Variable', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Добавьте цветы — букет появится здесь", CANVAS_W / 2, 230);
+    ctx.fillText(input.text?.empty ?? "Добавьте цветы — букет появится здесь", CANVAS_W / 2, 230);
   }
   if (list.length > MAX_DRAWN) {
     ctx.fillStyle = "rgba(58,30,27,0.72)";
     ctx.font = "600 15px 'Nunito Variable', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`На картинке ${MAX_DRAWN} из ${list.length} цветов`, CANVAS_W / 2, 712);
+    ctx.fillText(input.text?.tooMany(MAX_DRAWN, list.length) ?? `На картинке ${MAX_DRAWN} из ${list.length} цветов`, CANVAS_W / 2, 712);
   }
 }
 

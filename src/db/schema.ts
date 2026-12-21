@@ -8,6 +8,7 @@ export const shopStatusEnum = pgEnum("shop_status", ["pending", "active", "hidde
 export const itemKindEnum = pgEnum("item_kind", ["flower", "wrapper", "ribbon"]);
 export const photoStatusEnum = pgEnum("photo_status", ["processing", "ready", "failed"]);
 export const moderationEnum = pgEnum("moderation", ["pending", "approved", "rejected"]);
+export const paymentMethodEnum = pgEnum("payment_method", ["cash", "card", "apple_pay", "google_pay"]);
 export const orderStatusEnum = pgEnum("order_status", [
   "new", "accepted", "in_progress", "delivering", "completed", "rejected", "cancelled",
 ]);
@@ -43,6 +44,15 @@ export const shops = pgTable("shops", {
   doubleLayerPrice: integer("double_layer_price").notNull().default(400),
   ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
   status: shopStatusEnum("status").notNull().default("pending"),
+  // Реквизиты для выплат магазину. Заполняет магазин в кабинете, видит админ.
+  payoutKaspiPhone: text("payout_kaspi_phone").notNull().default(""),
+  payoutIban: text("payout_iban").notNull().default(""),
+  payoutBank: text("payout_bank").notNull().default(""),
+  payoutTaxId: text("payout_tax_id").notNull().default(""), // ИИН или БИН
+  payoutRecipient: text("payout_recipient").notNull().default(""),
+  // Куда слать уведомления о новых заказах. Telegram подключается через бота, WhatsApp — на будущее.
+  notifyTelegramChatId: text("notify_telegram_chat_id").notNull().default(""),
+  notifyWhatsappPhone: text("notify_whatsapp_phone").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("shops_slug_idx").on(t.slug), index("shops_owner_idx").on(t.ownerId)]);
 
@@ -89,6 +99,17 @@ export const bouquets = pgTable("bouquets", {
   sort: integer("sort").notNull().default(0),
 }, (t) => [index("bouquets_shop_idx").on(t.shopId)]);
 
+/** Открытки, которые магазин по желанию предлагает к заказу. */
+export const postcards = pgTable("postcards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  price: integer("price").notNull().default(0),
+  photoId: uuid("photo_id"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("postcards_shop_idx").on(t.shopId)]);
+
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   number: serial("number").notNull(),
@@ -103,6 +124,12 @@ export const orders = pgTable("orders", {
   deliveryTime: text("delivery_time").notNull(),
   comment: text("comment").notNull().default(""),
   shopNote: text("shop_note").notNull().default(""),
+  paymentMethod: paymentMethodEnum("payment_method").notNull().default("cash"),
+  // Открытка: название и цена копируются в заказ, чтобы не меняться вместе с каталогом
+  postcardId: uuid("postcard_id").references(() => postcards.id, { onDelete: "set null" }),
+  postcardName: text("postcard_name").notNull().default(""),
+  postcardPrice: integer("postcard_price").notNull().default(0),
+  postcardText: text("postcard_text").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("orders_shop_idx").on(t.shopId), index("orders_customer_idx").on(t.customerId)]);
@@ -131,10 +158,36 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("reviews_shop_idx").on(t.shopId), uniqueIndex("reviews_order_idx").on(t.orderId)]);
 
+/* ---------- Поддержка: обращения покупателей, по желанию привязанные к заказу ---------- */
+
+export const ticketTopicEnum = pgEnum("ticket_topic", ["order", "delivery", "payment", "other"]);
+export const ticketStatusEnum = pgEnum("ticket_status", ["open", "answered", "closed"]);
+
+export const supportTickets = pgTable("support_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  number: serial("number").notNull(),
+  customerId: uuid("customer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+  topic: ticketTopicEnum("topic").notNull().default("other"),
+  status: ticketStatusEnum("status").notNull().default("open"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("support_tickets_customer_idx").on(t.customerId), index("support_tickets_status_idx").on(t.status)]);
+
+export const supportMessages = pgTable("support_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ticketId: uuid("ticket_id").notNull().references(() => supportTickets.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+  fromStaff: boolean("from_staff").notNull().default(false),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("support_messages_ticket_idx").on(t.ticketId)]);
+
 export type User = typeof users.$inferSelect;
 export type Shop = typeof shops.$inferSelect;
 export type Item = typeof items.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type Bouquet = typeof bouquets.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Postcard = typeof postcards.$inferSelect;
 export type Role = User["role"];

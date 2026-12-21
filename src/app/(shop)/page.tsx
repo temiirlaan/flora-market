@@ -3,6 +3,8 @@ import { CATEGORIES, type CategoryKey } from "@/lib/format";
 import { listShops, shopCatalog } from "@/lib/queries";
 import { ShopCard } from "@/components/ShopCard";
 import { HeroDemo } from "@/components/HeroDemo";
+import { getDict } from "@/lib/i18n/server";
+import { APP_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,8 @@ const ICONS: Record<CategoryKey, React.ReactNode> = {
 };
 
 export default async function Home() {
-  const shops = await listShops("flowers");
+  const [shops, t] = await Promise.all([listShops("flowers"), getDict()]);
+  const h = t.home;
   const top = shops[0];
   let demo: { items: Awaited<ReturnType<typeof shopCatalog>>["items"]; composition: import("@/lib/types").Composition } | null = null;
   if (top) {
@@ -28,18 +31,18 @@ export default async function Home() {
       <section className="border-b border-line bg-paper">
         <div className="wrap grid items-center gap-10 py-10 md:grid-cols-[1.05fr_1fr] md:py-16">
           <div>
-            <h1 className="text-[34px] font-extrabold md:text-[48px]">Букет, который вы собрали сами</h1>
+            <h1 className="text-[34px] font-extrabold md:text-[48px]">{h.title}</h1>
             <p className="mt-5 max-w-lg text-[17px] text-muted">
-              Выберите цветочный магазин Алматы, сложите букет из его цветов, обёртки и ленты — и магазин соберёт его точно по вашей картинке.
+              {h.lead}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/c/flowers" className="btn btn-lg">Выбрать магазин</Link>
-              {top && <Link href={`/s/${top.slug}/build`} className="btn btn-lg btn-ghost">Открыть конструктор</Link>}
+              <Link href="/c/flowers" className="btn btn-lg">{h.pickShop}</Link>
+              {top && <Link href={`/s/${top.slug}/build`} className="btn btn-lg btn-ghost">{h.openBuilder}</Link>}
             </div>
             <dl className="mt-10 grid max-w-md grid-cols-3 gap-4 text-sm">
-              <div><dt className="text-muted">Магазинов</dt><dd className="text-xl font-extrabold">{shops.length}</dd></div>
-              <div><dt className="text-muted">Доставка</dt><dd className="text-xl font-extrabold">от 2 ч</dd></div>
-              <div><dt className="text-muted">Оплата</dt><dd className="text-xl font-extrabold">курьеру</dd></div>
+              <div><dt className="text-muted">{h.statShops}</dt><dd className="text-xl font-extrabold">{shops.length}</dd></div>
+              <div><dt className="text-muted">{h.statDelivery}</dt><dd className="text-xl font-extrabold">{h.statDeliveryVal}</dd></div>
+              <div><dt className="text-muted">{h.statPay}</dt><dd className="text-xl font-extrabold">{h.statPayVal}</dd></div>
             </dl>
           </div>
           {demo ? <HeroDemo items={demo.items} composition={demo.composition} /> : <div className="aspect-[5/6] rounded-[28px] bg-blush" />}
@@ -47,15 +50,15 @@ export default async function Home() {
       </section>
 
       <section className="wrap py-12">
-        <h2 className="text-2xl font-extrabold">Что заказать</h2>
+        <h2 className="text-2xl font-extrabold">{h.whatToOrder}</h2>
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           {(Object.keys(CATEGORIES) as CategoryKey[]).map((k) => {
             const c = CATEGORIES[k];
             const body = (
               <>
                 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICONS[k]}</svg>
-                <span className="mt-6 text-lg font-bold">{c.title}</span>
-                <span className="text-sm text-muted">{c.active ? c.short : "Скоро на Flora"}</span>
+                <span className="mt-6 text-lg font-bold">{t.cat[k].title}</span>
+                <span className="text-sm text-muted">{c.active ? t.cat[k].short : h.soon(APP_NAME)}</span>
               </>
             );
             return c.active ? (
@@ -69,8 +72,8 @@ export default async function Home() {
 
       <section className="wrap pb-4">
         <div className="flex items-end justify-between">
-          <h2 className="text-2xl font-extrabold">Цветочные магазины</h2>
-          <Link href="/c/flowers" className="link text-sm">Все магазины</Link>
+          <h2 className="text-2xl font-extrabold">{h.flowerShops}</h2>
+          <Link href="/c/flowers" className="link text-sm">{h.allShops}</Link>
         </div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shops.slice(0, 6).map((s) => <ShopCard key={s.id} s={s} />)}
@@ -78,13 +81,9 @@ export default async function Home() {
       </section>
 
       <section className="wrap py-12">
-        <h2 className="text-2xl font-extrabold">Как сделать заказ</h2>
+        <h2 className="text-2xl font-extrabold">{h.how}</h2>
         <ol className="mt-5 grid gap-4 md:grid-cols-3">
-          {[
-            ["Выберите магазин", "Сравните рейтинг и отзывы — у каждого магазина свои цветы и цены."],
-            ["Соберите букет", "Цветы поштучно, обёртка, лента. Цена и картинка меняются сразу."],
-            ["Получите доставку", "Магазин подтвердит заказ и соберёт букет по вашей картинке."],
-          ].map(([t, d], i) => (
+          {h.steps.map(([t, d], i) => (
             <li key={t} className="panel flex gap-4 p-5">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-blush font-extrabold text-berry">{i + 1}</span>
               <div><h3 className="font-bold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>

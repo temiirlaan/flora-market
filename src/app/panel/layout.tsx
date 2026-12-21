@@ -27,7 +27,10 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         { href: "/panel", label: "Заказы", badge: Number(n) },
         { href: "/panel/catalog", label: "Цветы и упаковка" },
         { href: "/panel/bouquets", label: "Готовые букеты" },
+        { href: "/panel/postcards", label: "Открытки" },
         { href: "/panel/settings", label: "Профиль магазина" },
+        { href: "/panel/payouts", label: "Выплаты" },
+        { href: "/panel/notifications", label: "Уведомления" },
         { href: `/s/${shop.slug}`, label: "Витрина магазина" },
       ]}
     >

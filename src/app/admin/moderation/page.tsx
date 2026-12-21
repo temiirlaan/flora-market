@@ -1,27 +1,28 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { bouquets, items, photos, shops } from "@/db/schema";
+import { bouquets, items, photos, postcards, shops } from "@/db/schema";
 import { fileUrl } from "@/lib/storage";
 import { PageTitle } from "@/components/Shell";
 import { ModerationButtons } from "@/components/AdminForms";
 import { Empty } from "@/components/ui";
 
 export const metadata = { title: "Модерация фото" };
-const PURPOSE: Record<string, string> = { item: "Цветок / упаковка", bouquet: "Готовый букет", logo: "Логотип" };
+const PURPOSE: Record<string, string> = { item: "Цветок / упаковка", bouquet: "Готовый букет", logo: "Логотип", postcard: "Открытка" };
 
 export default async function ModerationPage() {
   const list = await db.select({ p: photos, shop: shops.name }).from(photos).leftJoin(shops, eq(shops.id, photos.shopId))
     .where(and(eq(photos.moderation, "pending"), eq(photos.status, "ready"))).orderBy(desc(photos.createdAt)).limit(120);
   const ids = list.map((x) => x.p.id);
-  const [its, bqs] = ids.length ? await Promise.all([
+  const [its, bqs, pcs] = ids.length ? await Promise.all([
     db.select({ id: items.photoId, name: items.name }).from(items).where(inArray(items.photoId, ids)),
     db.select({ id: bouquets.photoId, name: bouquets.name }).from(bouquets).where(inArray(bouquets.photoId, ids)),
-  ]) : [[], []];
-  const nameOf = (id: string) => its.find((x) => x.id === id)?.name ?? bqs.find((x) => x.id === id)?.name;
+    db.select({ id: postcards.photoId, name: postcards.name }).from(postcards).where(inArray(postcards.photoId, ids)),
+  ]) : [[], [], []];
+  const nameOf = (id: string) => its.find((x) => x.id === id)?.name ?? bqs.find((x) => x.id === id)?.name ?? pcs.find((x) => x.id === id)?.name;
 
   return (
     <>
-      <PageTitle>Модерация фото</PageTitle>
+      <PageTitle hint="ИИ уже убрал фон. Проверьте, что фото чистое и подходит: после одобрения оно появится в конструкторе и на витрине.">Модерация фото</PageTitle>
       <p className="-mt-3 mb-5 max-w-2xl text-muted">Фото уже обработаны: фон убран, цвет выровнен. Проверьте, что на фото именно товар, без чужих водяных знаков и посторонних предметов.</p>
       {!list.length && <Empty title="Все фото проверены" text="Новые фото магазинов появятся здесь после обработки." />}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">

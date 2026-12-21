@@ -3,9 +3,12 @@ import { notFound } from "next/navigation";
 import { getShopBySlug, shopCatalog } from "@/lib/queries";
 import { getUser } from "@/lib/auth";
 import { Constructor } from "@/components/Constructor";
+import { getDict } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Конструктор букета" };
+export async function generateMetadata() {
+  return { title: (await getDict()).builder.title };
+}
 
 export default async function BuildPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> }) {
   const shop = await getShopBySlug((await params).slug);
@@ -15,7 +18,7 @@ export default async function BuildPage({ params, searchParams }: { params: Prom
     if (!(u && (u.role === "admin" || u.id === shop.ownerId))) notFound();
   }
   const { from } = await searchParams;
-  const cat = await shopCatalog(shop.id);
+  const [cat, t] = await Promise.all([shopCatalog(shop.id), getDict()]);
   const items = cat.items.map(({ id, kind, name, price, color, isStandard, photo }) => ({ id, kind, name, price, color, isStandard, photo }));
   const valid = new Set(items.map((i) => i.id));
   const b = from ? cat.bouquets.find((x) => x.id === from) : undefined;
@@ -33,9 +36,9 @@ export default async function BuildPage({ params, searchParams }: { params: Prom
   return (
     <div className="wrap py-6">
       <nav className="text-sm text-muted">
-        <Link href="/" className="hover:text-ink">Главная</Link> / <Link href={`/s/${shop.slug}`} className="hover:text-ink">{shop.name}</Link> / Конструктор
+        <Link href="/" className="hover:text-ink">{t.category.home}</Link> / <Link href={`/s/${shop.slug}`} className="hover:text-ink">{shop.name}</Link> / {t.builder.crumb}
       </nav>
-      <h1 className="mb-5 mt-2 text-3xl font-extrabold">{fromBouquet ? `Изменить «${fromBouquet.name}»` : "Соберите свой букет"}</h1>
+      <h1 className="mb-5 mt-2 text-3xl font-extrabold">{fromBouquet ? t.builder.edit(fromBouquet.name) : t.builder.own}</h1>
       <Constructor shop={{ id: shop.id, slug: shop.slug, name: shop.name, doubleLayerPrice: shop.doubleLayerPrice }} items={items} from={fromBouquet} />
     </div>
   );

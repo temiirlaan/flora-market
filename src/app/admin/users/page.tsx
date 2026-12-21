@@ -15,7 +15,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     .orderBy(desc(users.createdAt)).limit(200);
   return (
     <>
-      <PageTitle actions={<form><input name="q" defaultValue={q} className="input w-64" placeholder="Поиск по имени или почте" aria-label="Поиск" /></form>}>Пользователи</PageTitle>
+      <PageTitle actions={<form><input name="q" defaultValue={q} className="input w-64" placeholder="Поиск по имени или почте" aria-label="Поиск" /></form>} hint="Роли: покупатель, магазин, администратор. Блокировка сразу завершает все сессии пользователя.">Пользователи</PageTitle>
       <h2 className="mb-2 font-bold">Новый пользователь</h2>
       <CreateUserForm />
       <section className="panel mt-6 overflow-x-auto p-2">

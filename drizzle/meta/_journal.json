@@ -8,6 +8,34 @@
       "when": 1797841533266,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797865098833,
+      "tag": "0001_first_lilandra",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797868896652,
+      "tag": "0002_known_black_bolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797869520029,
+      "tag": "0003_productive_marten_broadcloak",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797869887783,
+      "tag": "0004_slow_tombstone",
+      "breakpoints": true
     }
   ]
 }
