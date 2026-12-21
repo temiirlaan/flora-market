@@ -16,7 +16,7 @@ function BouquetImage({ b, items }: { b: ReadyBouquet; items: CatalogItem[] }) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={b.photo.url} alt={b.name} className="aspect-[5/6] w-full object-cover" loading="lazy" />;
   }
-  return <div className="bg-[radial-gradient(circle_at_50%_35%,#fff,#f5eef1)]"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
+  return <div className="bg-[radial-gradient(circle_at_50%_35%,#fff,#fde9e4)]"><BouquetCanvas composition={b.composition} items={items} label={b.name} /></div>;
 }
 
 export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: CatalogItem[]; bouquets: ReadyBouquet[] }) {
@@ -46,7 +46,7 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
       {bouquets.length ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {bouquets.map((b) => (
-            <button key={b.id} type="button" onClick={() => setOpen(b)} className="tile group overflow-hidden border border-line text-left hover:border-[#d9c7d1]">
+            <button key={b.id} type="button" onClick={() => setOpen(b)} className="tile group overflow-hidden border border-line text-left hover:border-line-strong">
               <BouquetImage b={b} items={items} />
               <div className="p-3">
                 <div className="text-[17px] font-extrabold">{money(b.price)}</div>

@@ -27,7 +27,7 @@ export function ReviewForm({ orderId }: { orderId: string }) {
       <div className="flex gap-1" role="radiogroup" aria-label="Оценка">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} из 5`}
-            className={`text-3xl leading-none ${n <= rating ? "text-[#d08a1e]" : "text-line"}`} onClick={() => setRating(n)}>★</button>
+            className={`text-3xl leading-none ${n <= rating ? "text-[#e0a21a]" : "text-line"}`} onClick={() => setRating(n)}>★</button>
         ))}
       </div>
       <input type="hidden" name="rating" value={rating} />

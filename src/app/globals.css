@@ -1,27 +1,32 @@
 @import "tailwindcss";
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/unbounded";
 
 /*
-  Дизайн-система Flora.
-  Основа как у маркетплейсов: белые поверхности, прохладный светло-сиреневый фон, крупные понятные кнопки.
-  Акцент — ягодный (глазурь, пион), второй — шалфей (листья, «готово»).
+  Дизайн-система Flora — стиль «Кондитерская».
+  Тёплый фон «безе», шоколадный текст, малиновый главный акцент,
+  фисташковый второй (листья, «готово»), сливочное масло для акций и скидок.
+  Заголовки — Unbounded, текст — Nunito. Кнопки и чипы — круглые «пилюли».
 */
 @theme {
-  --font-sans: "Manrope Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-ink: #1e1a22;
-  --color-muted: #6e6675;
-  --color-line: #e7e3ea;
-  --color-mist: #f5f4f7;
+  --font-sans: "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Unbounded Variable", "Nunito Variable", system-ui, sans-serif;
+  --color-ink: #3a1e1b;        /* шоколад: текст */
+  --color-muted: #76574f;      /* какао: второстепенный текст */
+  --color-line: #f0d9d3;
+  --color-line-strong: #e2bfb6;
+  --color-mist: #fff4f1;       /* безе: фон страниц */
   --color-paper: #ffffff;
-  --color-berry: #9e2a55;
-  --color-berry-dark: #84214a;
-  --color-blush: #f6e7ec;
-  --color-sage: #4f6b57;
-  --color-sage-soft: #e7efe8;
-  --color-amber: #b7791f;
-  --color-amber-soft: #fbf1df;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
+  --color-berry: #c42e5a;      /* малина: главные кнопки, ссылки */
+  --color-berry-dark: #a3214a;
+  --color-blush: #fbe1e8;      /* выбранное, мягкие плашки */
+  --color-sage: #3d6527;       /* фисташка, текст на светлом */
+  --color-sage-soft: #e3f0d6;  /* фисташка: второстепенные кнопки, «готово» */
+  --color-butter: #ffd66e;     /* сливочное масло: акции, скидки, «хит» */
+  --color-amber: #8a5a00;
+  --color-amber-soft: #fff1cc;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe9e7;
 }
 
 @layer base {
@@ -35,7 +40,7 @@ body {
   line-height: 1.5;
   font-feature-settings: "tnum" 0;
 }
-h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+h1, h2, h3 { letter-spacing: -0.01em; line-height: 1.15; }
 :focus-visible { outline: 2px solid var(--color-berry); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -49,42 +54,43 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
 /* Кнопки */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 700; font-size: 15px;
+  height: 44px; padding: 0 22px; border-radius: 999px; font-weight: 800; font-size: 15px;
   background: var(--color-berry); color: #fff; border: 1px solid transparent; cursor: pointer;
   transition: background .15s;
   white-space: nowrap;
 }
 .btn:hover { background: var(--color-berry-dark); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn-lg { height: 52px; padding: 0 26px; font-size: 16px; border-radius: 14px; }
-.btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+.btn-lg { height: 52px; padding: 0 28px; font-size: 16px; }
+.btn-sm { height: 36px; padding: 0 16px; font-size: 14px; }
 .btn-ghost { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-line); }
 .btn-ghost:hover { background: var(--color-mist); }
-.btn-sage { background: var(--color-sage); }
-.btn-sage:hover { background: #435c4a; }
-.btn-danger { background: var(--color-paper); color: var(--color-danger); border-color: #f1c9c5; }
+.btn-sage { background: var(--color-sage-soft); color: var(--color-sage); }
+.btn-sage:hover { background: #d3e7c1; }
+.btn-danger { background: var(--color-paper); color: var(--color-danger); border-color: var(--color-danger-soft); }
 .btn-danger:hover { background: var(--color-danger-soft); }
 .link { color: var(--color-berry); font-weight: 600; }
 .link:hover { text-decoration: underline; }
 
 /* Поверхности */
-.panel { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 18px; }
-.tile { background: var(--color-paper); border-radius: 16px; }
+.panel { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 24px; }
+.tile { background: var(--color-paper); border-radius: 20px; }
 
 /* Формы */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: 13px; font-weight: 600; color: var(--color-muted); }
 .input, .select, .textarea {
-  width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--color-line);
+  width: 100%; height: 44px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--color-line);
   background: var(--color-paper); color: var(--color-ink); font: inherit;
 }
 .textarea { height: auto; min-height: 88px; padding: 10px 14px; resize: vertical; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--color-berry); box-shadow: 0 0 0 3px var(--color-blush); }
-.input-sm { height: 36px; border-radius: 10px; padding: 0 10px; }
+.input-sm { height: 36px; border-radius: 12px; padding: 0 12px; }
 
 /* Бейджи и чипы */
-.badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.badge-new { background: var(--color-blush); color: var(--color-berry); }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.badge-new { background: var(--color-blush); color: var(--color-berry-dark); }
+.badge-hit { background: var(--color-butter); color: var(--color-ink); }
 .badge-work { background: var(--color-amber-soft); color: var(--color-amber); }
 .badge-done { background: var(--color-sage-soft); color: var(--color-sage); }
 .badge-bad { background: var(--color-danger-soft); color: var(--color-danger); }
@@ -92,9 +98,10 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px;
-  border: 1px solid var(--color-line); background: var(--color-paper); font-weight: 600; font-size: 14px; cursor: pointer;
+  border: 1.5px solid var(--color-line); background: var(--color-paper); font-weight: 700; font-size: 14px; cursor: pointer;
 }
-.chip[aria-pressed="true"] { border-color: var(--color-berry); background: var(--color-blush); color: var(--color-berry); }
+.chip:hover { border-color: var(--color-line-strong); }
+.chip[aria-pressed="true"] { border-color: var(--color-berry); background: var(--color-blush); color: var(--color-berry-dark); }
 .swatch { width: 18px; height: 18px; border-radius: 999px; border: 1px solid rgba(0,0,0,.12); flex: none; }
 
 /* Таблицы в кабинетах */
@@ -103,13 +110,13 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
 .table td { padding: 12px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
 .table tr:last-child td { border-bottom: 0; }
 
-.stars { color: #d08a1e; letter-spacing: 1px; }
-.notice { padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.stars { color: #e0a21a; letter-spacing: 1px; }
+.notice { padding: 12px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; }
 .notice-ok { background: var(--color-sage-soft); color: var(--color-sage); }
 .notice-err { background: var(--color-danger-soft); color: var(--color-danger); }
 .notice-info { background: var(--color-blush); color: var(--color-berry-dark); }
 
-.skeleton { background: linear-gradient(90deg, #eeecf1, #f7f6f9, #eeecf1); background-size: 200% 100%; animation: sk 1.4s infinite; }
+.skeleton { background: linear-gradient(90deg, #f6e6e1, #fdf3f0, #f6e6e1); background-size: 200% 100%; animation: sk 1.4s infinite; }
 @keyframes sk { to { background-position: -200% 0; } }
 
 .sheet-in { animation: sheet .22s ease-out; }
@@ -120,3 +127,6 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
 /* Скрытый, но доступный текст */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* Заголовки страниц и разделов — Unbounded. Вне слоёв, чтобы перекрыть font-extrabold у h1/h2. */
+h1, h2 { font-family: var(--font-display); font-weight: 600; }

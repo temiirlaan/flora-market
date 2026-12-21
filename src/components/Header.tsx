@@ -5,12 +5,12 @@ import { CartButton } from "./CartButton";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 text-[22px] font-extrabold tracking-tight text-ink" aria-label="Flora — на главную">
+    <Link href="/" className="flex items-center gap-2 font-display text-[21px] font-semibold tracking-tight text-ink" aria-label="Flora — на главную">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden>
-        <circle cx="16" cy="11" r="6" fill="#9e2a55" />
-        <circle cx="10.5" cy="15" r="5" fill="#c04a76" />
-        <circle cx="21.5" cy="15" r="5" fill="#c04a76" />
-        <path d="M16 17v12M16 23c-3-1-5-3-6-6M16 25c3-1 5-3 6-6" stroke="#4f6b57" strokeWidth="2" fill="none" strokeLinecap="round" />
+        <circle cx="16" cy="11" r="6" fill="#c42e5a" />
+        <circle cx="10.5" cy="15" r="5" fill="#e0688b" />
+        <circle cx="21.5" cy="15" r="5" fill="#e0688b" />
+        <path d="M16 17v12M16 23c-3-1-5-3-6-6M16 25c3-1 5-3 6-6" stroke="#6f9a52" strokeWidth="2" fill="none" strokeLinecap="round" />
       </svg>
       Flora
     </Link>
