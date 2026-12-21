@@ -108,6 +108,22 @@ tests/             юнит и e2e
 
 WhatsApp требует платного WhatsApp Business API, поэтому пока магазин только оставляет номер.
 
+## Публикация в интернете (Railway)
+
+Railway собирает сайт из `Dockerfile` прямо из GitHub, даёт базу PostgreSQL, диск для фото и адрес с HTTPS.
+
+1. На [railway.com](https://railway.com) войдите через GitHub → **New Project** → **Deploy from GitHub repo** → `flora-market`.
+2. В проекте **Create** → **Database** → **PostgreSQL**.
+3. В сервисе сайта → **Settings** → **Volumes**: том с путём `/data` (фото).
+4. В сервисе сайта → **Variables**:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `ADMIN_PASSWORD` — свой пароль админа (вводите только здесь)
+   - `COOKIE_SECURE=true`, `SEED_DEMO=true` (демо-магазины и фото при первом запуске)
+   - `APP_URL` — адрес сайта из следующего шага; для Telegram — `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`
+5. **Settings** → **Networking** → **Generate Domain** — появится адрес вида `https://….up.railway.app`.
+
+Демо-аккаунты магазинов и покупателя имеют общеизвестные пароли (таблица выше) — перед запуском для людей смените их или выключите `SEED_DEMO` и создайте магазины сами.
+
 ## Что нужно до запуска на рынок
 
 - Онлайн-оплата (Kaspi Pay) и удержание комиссии платформы.

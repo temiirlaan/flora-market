@@ -26,6 +26,8 @@ services:
       REMOVEBG_API_KEY: ${REMOVEBG_API_KEY:-}
       AUTO_APPROVE_PHOTOS: ${AUTO_APPROVE_PHOTOS:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # true — при запуске создать демо-магазины, аккаунты и фото
+      SEED_DEMO: ${SEED_DEMO:-false}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@flora.kz}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345}
       # Уведомления магазинам в Telegram (см. .env.example и README)
