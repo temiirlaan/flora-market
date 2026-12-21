@@ -77,7 +77,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <span className="text-lg font-extrabold">{money(o.total)}</span>
           <span className="text-sm text-muted">{t.payment} {d.payMethod[o.paymentMethod][1]}</span>
-          <div className="ml-auto">{o.status === "new" && <CancelOrderButton id={o.id} />}</div>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href={`/support?order=${o.id}`} className="btn btn-ghost btn-sm">{d.tickets.help}</Link>
+            {o.status === "new" && <CancelOrderButton id={o.id} />}
+          </div>
         </div>
         {o.status === "completed" && (review
           ? <p className="mt-3 text-sm text-muted">{t.yourRating} <span className="stars">{"★".repeat(review.rating)}</span></p>

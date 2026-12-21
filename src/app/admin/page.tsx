@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, count, desc, eq, gte, lt, sum } from "drizzle-orm";
 import { db } from "@/db";
-import { orders, photos, shops, users } from "@/db/schema";
+import { orders, photos, shops, supportTickets, users } from "@/db/schema";
 import { money, ORDER_STATUS, PAYMENT_METHODS } from "@/lib/format";
 import { PageTitle, Stat } from "@/components/Shell";
 import { AdminIcon } from "@/components/AdminIcons";
@@ -12,13 +12,15 @@ export default async function AdminHome() {
   const since = new Date(Date.now() - 30 * 864e5);
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const staleSince = new Date(Date.now() - 30 * 60e3);
-  const [[pendingShops], [pendingPhotos], [staleOrders], [noPayout]] = await Promise.all([
+  const [[pendingShops], [pendingPhotos], [staleOrders], [noPayout], [openTickets]] = await Promise.all([
     db.select({ n: count() }).from(shops).where(eq(shops.status, "pending")),
     db.select({ n: count() }).from(photos).where(and(eq(photos.moderation, "pending"), eq(photos.status, "ready"))),
     db.select({ n: count() }).from(orders).where(and(eq(orders.status, "new"), lt(orders.createdAt, staleSince))),
     db.select({ n: count() }).from(shops).where(and(eq(shops.status, "active"), eq(shops.payoutKaspiPhone, ""), eq(shops.payoutIban, ""))),
+    db.select({ n: count() }).from(supportTickets).where(eq(supportTickets.status, "open")),
   ]);
   const todo = [
+    { n: Number(openTickets.n), icon: AdminIcon.support, title: "Обращения без ответа", text: "Покупатели ждут ответа поддержки", href: "/admin/support", cta: "Ответить" },
     { n: Number(pendingShops.n), icon: AdminIcon.shop, title: "Заявки магазинов", text: "Проверьте и опубликуйте магазин", href: "/admin/shops", cta: "К магазинам" },
     { n: Number(pendingPhotos.n), icon: AdminIcon.photo, title: "Фото на модерации", text: "Одобрите, чтобы фото появились в конструкторе", href: "/admin/moderation", cta: "Проверить фото" },
     { n: Number(staleOrders.n), icon: AdminIcon.clock, title: "Заказы ждут магазин", text: "Новые заказы, не принятые больше 30 минут", href: "/admin/orders?status=new", cta: "Открыть заказы" },

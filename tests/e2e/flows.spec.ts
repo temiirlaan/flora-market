@@ -96,6 +96,42 @@ test.describe.serial("Покупатель → магазин → отзыв", (
     await page.goto("/s/orange");
     await expect(page.getByText(`Букет как на картинке ${run}`)).toBeVisible();
   });
+
+  test("покупатель пишет в поддержку по заказу, админ отвечает", async ({ page }) => {
+    await login(page, customer.email, customer.password);
+    await page.goto("/account");
+    const card = page.locator("article").filter({ has: page.getByRole("heading", { name: `Заказ №${orderNo}`, exact: true }) });
+    await card.getByRole("link", { name: "Помощь с заказом" }).click();
+    await expect(page.getByLabel("Какой заказ")).toHaveValue(/.+/);
+    await expect(page.getByLabel("Какой заказ").locator("option:checked")).toContainText(`№${orderNo}`);
+    await page.getByLabel("Сообщение").fill(`Курьер опоздал ${run}`);
+    await page.getByRole("button", { name: "Отправить" }).click();
+    await expect(page.getByText("Обращение отправлено")).toBeVisible();
+    const ticketUrl = page.url().split("?")[0];
+    await logout(page);
+
+    // другой покупатель не видит чужое обращение
+    await login(page, "client@flora.kz", "Client12345");
+    const res = await page.goto(ticketUrl);
+    expect(res?.status()).toBe(404);
+    await page.goto("/");
+    await logout(page);
+
+    await login(page, "admin@flora.kz", "Admin12345");
+    await page.goto("/admin/support");
+    await page.getByRole("row", { name: new RegExp(customer.email) }).getByRole("link").first().click();
+    await expect(page.getByText(`Курьер опоздал ${run}`)).toBeVisible();
+    await page.getByPlaceholder("Ответ покупателю").fill(`Разобрались, извините ${run}`);
+    await page.getByRole("button", { name: "Ответить покупателю" }).click();
+    await expect(page.getByText(`Разобрались, извините ${run}`)).toBeVisible();
+    await page.goto("/");
+    await logout(page);
+
+    await login(page, customer.email, customer.password);
+    await page.goto(ticketUrl);
+    await expect(page.getByText(`Разобрались, извините ${run}`)).toBeVisible();
+    await expect(page.getByText("Есть ответ")).toBeVisible();
+  });
 });
 
 test.describe.serial("Админ и новый магазин", () => {

@@ -286,6 +286,20 @@ const en: Dict1 = {
 /* ---------- Корзина, заказ, вход, конструктор ---------- */
 
 const ru2 = {
+  tickets: {
+    newTitle: "Новое обращение", order: "Какой заказ", noOrder: "Вопрос не про заказ", topic: "Тема",
+    topics: { order: "Проблема с заказом", delivery: "Доставка", payment: "Оплата", other: "Другое" } as Record<string, string>,
+    message: "Сообщение", messagePh: "Опишите, что случилось. Можно приложить номер заказа или детали доставки.",
+    send: "Отправить", sending: "Отправляем…", mine: "Мои обращения", none: "Обращений пока нет",
+    ticket: (n: number) => `Обращение №${n}`,
+    statuses: { open: "Ждёт ответа", answered: "Есть ответ", closed: "Закрыто" } as Record<string, string>,
+    loginToWrite: "Войдите, чтобы написать в поддержку и выбрать заказ, с которым нужна помощь.",
+    you: "Вы", staff: "Поддержка", reply: "Ответить", replyPh: "Ваш ответ", closeTicket: "Закрыть обращение",
+    closedNote: "Обращение закрыто. Если вопрос остался, создайте новое.", orWa: "Срочно? Напишите в WhatsApp",
+    all: "Все обращения", help: "Помощь с заказом", created: "Обращение отправлено. Ответ появится здесь.",
+    errEmpty: "Напишите сообщение (от 5 символов)", errOrder: "Этот заказ не найден среди ваших", errClosed: "Обращение уже закрыто",
+    orderLabel: (n: number, shop: string, date: string) => `№${n} · ${shop} · ${date}`,
+  },
   status: { new: "Новый", accepted: "Принят", in_progress: "Собирается", delivering: "Доставляется", completed: "Выполнен", rejected: "Отклонён магазином", cancelled: "Отменён" } as Record<string, string>,
   payMethod: { cash: ["Наличными курьеру", "наличными при получении"], card: ["Банковской картой", "картой"], apple_pay: ["Apple Pay", "Apple Pay"], google_pay: ["Google Pay", "Google Pay"] } as Record<string, [string, string]>,
   shopView: {
@@ -344,6 +358,20 @@ const ru2 = {
 };
 
 const kk2: typeof ru2 = {
+  tickets: {
+    newTitle: "Жаңа өтініш", order: "Қай тапсырыс", noOrder: "Тапсырысқа қатысы жоқ сұрақ", topic: "Тақырып",
+    topics: { order: "Тапсырыс бойынша мәселе", delivery: "Жеткізу", payment: "Төлем", other: "Басқа" },
+    message: "Хабарлама", messagePh: "Не болғанын сипаттаңыз. Тапсырыс нөмірін немесе жеткізу мәліметтерін қосуға болады.",
+    send: "Жіберу", sending: "Жіберілуде…", mine: "Менің өтініштерім", none: "Әзірге өтініш жоқ",
+    ticket: (n) => `№${n} өтініш`,
+    statuses: { open: "Жауап күтуде", answered: "Жауап бар", closed: "Жабылды" },
+    loginToWrite: "Қолдау қызметіне жазу және көмек керек тапсырысты таңдау үшін кіріңіз.",
+    you: "Сіз", staff: "Қолдау қызметі", reply: "Жауап беру", replyPh: "Сіздің жауабыңыз", closeTicket: "Өтінішті жабу",
+    closedNote: "Өтініш жабылды. Сұрақ қалса, жаңасын жасаңыз.", orWa: "Шұғыл ма? WhatsApp-қа жазыңыз",
+    all: "Барлық өтініштер", help: "Тапсырыс бойынша көмек", created: "Өтініш жіберілді. Жауап осында пайда болады.",
+    errEmpty: "Хабарлама жазыңыз (кемінде 5 таңба)", errOrder: "Бұл тапсырыс сіздің тапсырыстарыңыздың арасында жоқ", errClosed: "Өтініш жабылып қойған",
+    orderLabel: (n, shop, date) => `№${n} · ${shop} · ${date}`,
+  },
   status: { new: "Жаңа", accepted: "Қабылданды", in_progress: "Жиналуда", delivering: "Жеткізілуде", completed: "Орындалды", rejected: "Дүкен бас тартты", cancelled: "Болдырылмады" },
   payMethod: { cash: ["Курьерге қолма-қол", "алғанда қолма-қол"], card: ["Банк картасымен", "картамен"], apple_pay: ["Apple Pay", "Apple Pay"], google_pay: ["Google Pay", "Google Pay"] },
   shopView: {
@@ -402,6 +430,20 @@ const kk2: typeof ru2 = {
 };
 
 const en2: typeof ru2 = {
+  tickets: {
+    newTitle: "New request", order: "Which order", noOrder: "Not about an order", topic: "Topic",
+    topics: { order: "Problem with an order", delivery: "Delivery", payment: "Payment", other: "Other" },
+    message: "Message", messagePh: "Describe what happened. You can add delivery details.",
+    send: "Send", sending: "Sending…", mine: "My requests", none: "No requests yet",
+    ticket: (n) => `Request #${n}`,
+    statuses: { open: "Awaiting reply", answered: "Answered", closed: "Closed" },
+    loginToWrite: "Sign in to contact support and choose the order you need help with.",
+    you: "You", staff: "Support", reply: "Reply", replyPh: "Your reply", closeTicket: "Close request",
+    closedNote: "This request is closed. If you still have a question, create a new one.", orWa: "Urgent? Message us on WhatsApp",
+    all: "All requests", help: "Help with order", created: "Request sent. The reply will appear here.",
+    errEmpty: "Write a message (at least 5 characters)", errOrder: "This order is not among yours", errClosed: "This request is already closed",
+    orderLabel: (n, shop, date) => `#${n} · ${shop} · ${date}`,
+  },
   status: { new: "New", accepted: "Accepted", in_progress: "Being made", delivering: "Out for delivery", completed: "Delivered", rejected: "Declined by shop", cancelled: "Cancelled" },
   payMethod: { cash: ["Cash to the courier", "cash on delivery"], card: ["Bank card", "by card"], apple_pay: ["Apple Pay", "Apple Pay"], google_pay: ["Google Pay", "Google Pay"] },
   shopView: {

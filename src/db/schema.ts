@@ -139,6 +139,31 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("reviews_shop_idx").on(t.shopId), uniqueIndex("reviews_order_idx").on(t.orderId)]);
 
+/* ---------- Поддержка: обращения покупателей, по желанию привязанные к заказу ---------- */
+
+export const ticketTopicEnum = pgEnum("ticket_topic", ["order", "delivery", "payment", "other"]);
+export const ticketStatusEnum = pgEnum("ticket_status", ["open", "answered", "closed"]);
+
+export const supportTickets = pgTable("support_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  number: serial("number").notNull(),
+  customerId: uuid("customer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+  topic: ticketTopicEnum("topic").notNull().default("other"),
+  status: ticketStatusEnum("status").notNull().default("open"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("support_tickets_customer_idx").on(t.customerId), index("support_tickets_status_idx").on(t.status)]);
+
+export const supportMessages = pgTable("support_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ticketId: uuid("ticket_id").notNull().references(() => supportTickets.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+  fromStaff: boolean("from_staff").notNull().default(false),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("support_messages_ticket_idx").on(t.ticketId)]);
+
 export type User = typeof users.$inferSelect;
 export type Shop = typeof shops.$inferSelect;
 export type Item = typeof items.$inferSelect;
