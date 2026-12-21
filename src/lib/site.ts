@@ -6,13 +6,12 @@ export const WHATSAPP_PHONE = "77073959997";
 
 export const waLink = (text: string) => `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
 
-export const SELLER_WA_LINK = waLink(`Здравствуйте, хочу стать продавцом в приложении «${APP_NAME}»`);
-export const SUPPORT_WA_LINK = waLink(`Здравствуйте, у меня вопрос по приложению «${APP_NAME}»`);
+import type { Dict } from "./i18n/dict";
+export const sellerWaLink = (t: Dict) => waLink(t.sellerWa(APP_NAME));
+export const supportWaLink = (t: Dict) => waLink(t.supportWa(APP_NAME));
 
 /** Шаблонные контакты — замените на настоящие перед запуском. */
 export const CONTACTS = {
   phone: "+7 707 395 99 97",
   email: "hello@flora.kz",
-  address: "Алматы, пр. Абая, 10, офис 5",
-  hours: "Ежедневно с 9:00 до 21:00",
 };

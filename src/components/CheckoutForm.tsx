@@ -6,6 +6,7 @@ import { placeOrder } from "@/app/actions/orders";
 import { cart, useCart } from "@/lib/cart";
 import { DELIVERY_SLOTS, money, PAYMENT_METHODS, type PaymentMethod } from "@/lib/format";
 import { groupByShop, LinePreview } from "./CartView";
+import { useDict } from "@/lib/i18n/client";
 import { Empty, Notice } from "./ui";
 
 function today(offset = 0) {
@@ -15,13 +16,15 @@ function today(offset = 0) {
 
 export function CheckoutForm({ defaults }: { defaults: { name: string; phone: string } }) {
   const lines = useCart();
+  const d = useDict();
+  const t = d.checkout;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const groups = groupByShop(lines);
   const total = lines.reduce((a, l) => a + l.price * l.qty, 0);
 
-  if (!lines.length) return <div className="mt-6"><Empty title="Корзина пуста" action={{ href: "/c/flowers", label: "Выбрать магазин" }} /></div>;
+  if (!lines.length) return <div className="mt-6"><Empty title={t.empty} action={{ href: "/c/flowers", label: d.home.pickShop }} /></div>;
 
   function submit(fd: FormData) {
     setError(null);
@@ -46,35 +49,35 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
     <form action={submit} className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="flex flex-col gap-4">
         <section className="panel grid gap-4 p-5 sm:grid-cols-2">
-          <h2 className="text-lg font-extrabold sm:col-span-2">Получатель</h2>
-          <label className="field"><span>Имя получателя</span><input name="recipientName" className="input" required defaultValue={defaults.name} autoComplete="name" /></label>
-          <label className="field"><span>Телефон получателя</span><input name="phone" className="input" required defaultValue={defaults.phone} inputMode="tel" placeholder="+7 700 000 00 00" autoComplete="tel" /></label>
-          <label className="field sm:col-span-2"><span>Адрес доставки</span><input name="address" className="input" required placeholder="Улица, дом, квартира, подъезд" autoComplete="street-address" /></label>
-          <label className="field"><span>Дата</span><input type="date" name="deliveryDate" className="input" required min={today()} max={today(60)} defaultValue={today()} /></label>
-          <label className="field"><span>Время</span>
+          <h2 className="text-lg font-extrabold sm:col-span-2">{t.recipient}</h2>
+          <label className="field"><span>{t.name}</span><input name="recipientName" className="input" required defaultValue={defaults.name} autoComplete="name" /></label>
+          <label className="field"><span>{t.phone}</span><input name="phone" className="input" required defaultValue={defaults.phone} inputMode="tel" placeholder="+7 700 000 00 00" autoComplete="tel" /></label>
+          <label className="field sm:col-span-2"><span>{t.address}</span><input name="address" className="input" required placeholder={t.addressPh} autoComplete="street-address" /></label>
+          <label className="field"><span>{t.date}</span><input type="date" name="deliveryDate" className="input" required min={today()} max={today(60)} defaultValue={today()} /></label>
+          <label className="field"><span>{t.time}</span>
             <select name="deliveryTime" className="select" required defaultValue={DELIVERY_SLOTS[2]}>
               {DELIVERY_SLOTS.map((s) => <option key={s}>{s}</option>)}
             </select>
           </label>
-          <label className="field sm:col-span-2"><span>Комментарий для магазина</span><textarea name="comment" className="textarea" maxLength={500} placeholder="Например: открытка с текстом «С днём рождения!»" /></label>
+          <label className="field sm:col-span-2"><span>{t.comment}</span><textarea name="comment" className="textarea" maxLength={500} placeholder={t.commentPh} /></label>
         </section>
         <fieldset className="panel grid gap-2 p-5 sm:grid-cols-2">
-          <legend className="sr">Способ оплаты</legend>
-          <h2 className="text-lg font-extrabold sm:col-span-2" aria-hidden>Способ оплаты</h2>
+          <legend className="sr">{t.payment}</legend>
+          <h2 className="text-lg font-extrabold sm:col-span-2" aria-hidden>{t.payment}</h2>
           {(Object.keys(PAYMENT_METHODS) as PaymentMethod[]).map((k) => {
             const m = PAYMENT_METHODS[k];
             return (
               <label key={k} className={`flex items-center gap-3 rounded-2xl border border-line px-4 py-3 ${m.available ? "cursor-pointer has-[:checked]:border-berry has-[:checked]:bg-blush" : "opacity-55"}`}>
                 <input type="radio" name="paymentMethod" value={k} defaultChecked={k === "cash"} disabled={!m.available} className="accent-berry" />
-                <span className="flex-1 font-semibold">{m.label}</span>
-                {!m.available && <span className="badge badge-muted">скоро</span>}
+                <span className="flex-1 font-semibold">{d.payMethod[k][0]}</span>
+                {!m.available && <span className="badge badge-muted">{t.soon}</span>}
               </label>
             );
           })}
         </fieldset>
       </div>
       <aside className="panel h-fit p-5 lg:sticky lg:top-20">
-        <h2 className="text-lg font-extrabold">Ваш заказ</h2>
+        <h2 className="text-lg font-extrabold">{t.yourOrder}</h2>
         <div className="mt-3 flex flex-col gap-4">
           {groups.map((g) => (
             <div key={g.shopId}>
@@ -89,9 +92,9 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
             </div>
           ))}
         </div>
-        <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">Итого</span><span className="text-2xl font-extrabold">{money(total)}</span></div>
+        <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4"><span className="font-semibold">{t.total}</span><span className="text-2xl font-extrabold">{money(total)}</span></div>
         {error && <div className="mt-4"><Notice kind="err">{error}</Notice></div>}
-        <button className="btn btn-lg mt-5 w-full" disabled={pending}>{pending ? "Отправляем…" : "Подтвердить заказ"}</button>
+        <button className="btn btn-lg mt-5 w-full" disabled={pending}>{pending ? t.sending : t.confirm}</button>
       </aside>
     </form>
   );

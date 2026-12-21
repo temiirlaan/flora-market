@@ -1,17 +1,19 @@
 "use client";
 
 import { favorites, useFavorites } from "@/lib/favorites";
+import { useDict } from "@/lib/i18n/client";
 
 export function FavButton({ slug, name, size = "sm" }: { slug: string; name: string; size?: "sm" | "md" }) {
   const list = useFavorites();
+  const t = useDict();
   const on = list.includes(slug);
   const box = size === "md" ? "h-11 w-11" : "h-9 w-9";
   return (
     <button
       type="button"
       aria-pressed={on}
-      aria-label={on ? `Убрать «${name}» из избранного` : `Добавить «${name}» в избранное`}
-      title={on ? "В избранном" : "В избранное"}
+      aria-label={on ? t.fav.remove(name) : t.fav.add(name)}
+      title={on ? t.fav.on : t.fav.off}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); favorites.toggle(slug); }}
       className={`grid ${box} flex-none place-items-center rounded-full border transition-colors ${on ? "border-blush bg-blush text-berry" : "border-line bg-paper text-muted hover:text-berry"}`}
     >

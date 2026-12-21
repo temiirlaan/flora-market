@@ -1,5 +1,7 @@
 import { logoutAction } from "@/app/actions/auth";
-import { SELLER_WA_LINK } from "@/lib/site";
+import { sellerWaLink } from "@/lib/site";
+import type { Dict } from "@/lib/i18n/dict";
+import { LangSwitch } from "@/lib/i18n/client";
 import type { SessionUser } from "@/lib/auth";
 import { MenuLink } from "./MenuDrawer";
 
@@ -30,43 +32,45 @@ const Group = ({ title, children }: { title?: string; children: React.ReactNode 
 );
 
 /** Содержимое бокового меню витрины. Одно и то же для компьютера (колонка слева) и телефона (выезжающее меню). */
-export function SideMenu({ user }: { user: SessionUser | null }) {
+export function SideMenu({ user, t }: { user: SessionUser | null; t: Dict }) {
+  const m = t.menu;
   const cabinet =
-    user?.role === "admin" ? { href: "/admin", label: "Админ-панель" }
-    : user?.role === "shop" ? { href: "/panel", label: "Кабинет магазина" } : null;
+    user?.role === "admin" ? { href: "/admin", label: m.admin }
+    : user?.role === "shop" ? { href: "/panel", label: m.cabinet } : null;
   return (
-    <nav aria-label="Главное меню" className="flex min-h-full flex-col gap-2">
-      <Group title="Каталог">
-        <MenuLink href="/c/flowers" label="Цветочные" icon={ICON.flowers} />
-        <MenuLink href="/c/cakes" label="Кондитерские" icon={ICON.cakes} />
-        <MenuLink href="/c/other" label="Другие" icon={ICON.other} />
+    <nav aria-label={m.main} className="flex min-h-full flex-col gap-2">
+      <Group title={m.catalog}>
+        <MenuLink href="/c/flowers" label={t.cat.flowers.title} icon={ICON.flowers} />
+        <MenuLink href="/c/cakes" label={t.cat.cakes.title} icon={ICON.cakes} />
+        <MenuLink href="/c/other" label={t.cat.other.title} icon={ICON.other} />
       </Group>
-      <Group title="Для вас">
-        <MenuLink href="/favorites" label="Избранное" icon={ICON.heart} />
-        <MenuLink href="/account" label="Мои заказы" icon={ICON.orders} />
-        <MenuLink href="/support" label="Поддержка" icon={ICON.support} />
-        <MenuLink href="/payment-methods" label="Способы оплаты" icon={ICON.card} />
+      <Group title={m.forYou}>
+        <MenuLink href="/favorites" label={m.favorites} icon={ICON.heart} />
+        <MenuLink href="/account" label={m.orders} icon={ICON.orders} />
+        <MenuLink href="/support" label={m.support} icon={ICON.support} />
+        <MenuLink href="/payment-methods" label={m.payments} icon={ICON.card} />
         {cabinet && <MenuLink href={cabinet.href} label={cabinet.label} icon={ICON.cabinet} />}
       </Group>
-      <a href={SELLER_WA_LINK} target="_blank" rel="noopener noreferrer"
+      <a href={sellerWaLink(t)} target="_blank" rel="noopener noreferrer"
         className="mx-1 mt-2 flex items-center gap-3 rounded-2xl bg-sage-soft px-3 py-3 font-bold text-sage hover:bg-[#d3e7c1]">
         <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-paper">{ICON.seller}</span>
-        <span className="leading-tight">Стать продавцом<span className="block text-xs font-semibold opacity-80">Напишите нам в WhatsApp</span></span>
+        <span className="leading-tight">{m.seller}<span className="block text-xs font-semibold opacity-80">{m.sellerHint}</span></span>
       </a>
       <div className="mt-auto border-t border-line pt-2">
         <Group>
-          <MenuLink href="/contacts" label="Контакты" icon={ICON.contacts} />
-          <MenuLink href="/about" label="О нас" icon={ICON.about} />
+          <MenuLink href="/contacts" label={m.contacts} icon={ICON.contacts} />
+          <MenuLink href="/about" label={m.about} icon={ICON.about} />
           {user ? (
             <form action={logoutAction}>
               <button className="flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-muted hover:bg-mist" title={user.email}>
-                <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-mist">{ICON.logout}</span>Выйти
+                <span className="grid h-8 w-8 flex-none place-items-center rounded-xl bg-mist">{ICON.logout}</span>{m.logout}
               </button>
             </form>
           ) : (
-            <MenuLink href="/login" label="Войти" icon={ICON.login} />
+            <MenuLink href="/login" label={m.login} icon={ICON.login} />
           )}
         </Group>
+        <div className="mt-3 px-1"><LangSwitch /></div>
       </div>
     </nav>
   );

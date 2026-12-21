@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useDict } from "@/lib/i18n/client";
 
 /** Пункт бокового меню с подсветкой текущей страницы. */
 export function MenuLink({ href, label, icon, external }: { href: string; label: string; icon: React.ReactNode; external?: boolean }) {
@@ -20,6 +21,7 @@ export function MenuLink({ href, label, icon, external }: { href: string; label:
 /** Кнопка ☰ и выезжающее слева меню для телефона и планшета. Меню рисуется в body: у шапки backdrop-blur, внутри неё fixed не растянется на экран. */
 export function MenuDrawer({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const t = useDict();
   const path = usePathname();
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => {
@@ -32,16 +34,16 @@ export function MenuDrawer({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Открыть меню" aria-expanded={open}
+      <button type="button" onClick={() => setOpen(true)} aria-label={t.menu.open} aria-expanded={open}
         className="grid h-10 w-10 flex-none place-items-center rounded-xl hover:bg-mist lg:hidden">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       {open && createPortal(
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Меню">
-          <button type="button" aria-label="Закрыть меню" className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t.menu.main}>
+          <button type="button" aria-label={t.menu.close} className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[300px] max-w-[85vw] flex-col bg-paper shadow-xl">
             <div className="flex h-16 items-center justify-end px-3">
-              <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть меню" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-mist">
+              <button type="button" onClick={() => setOpen(false)} aria-label={t.menu.close} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-mist">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
             </div>
