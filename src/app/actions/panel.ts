@@ -1,0 +1,169 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { bouquets, items, orders, shops } from "@/db/schema";
+import { getUser } from "@/lib/auth";
+
+export type ActionResult = { error?: string; ok?: string } | undefined;
+
+/** Доступ к магазину: владелец или админ. */
+export async function assertShopAccess(shopId: string) {
+  const u = await getUser();
+  if (!u) throw new Error("Нужен вход");
+  const s = await db.query.shops.findFirst({ where: eq(shops.id, shopId) });
+  if (!s) throw new Error("Магазин не найден");
+  if (u.role !== "admin" && s.ownerId !== u.id) throw new Error("Нет доступа");
+  return { user: u, shop: s };
+}
+
+const money = z.coerce.number().int("Цена — целое число").min(0, "Цена не может быть отрицательной").max(10_000_000);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Цвет в формате #RRGGBB");
+
+function done(msg = "Сохранено"): ActionResult {
+  revalidatePath("/panel", "layout");
+  return { ok: msg };
+}
+function fail(e: unknown): ActionResult {
+  if (e instanceof z.ZodError) return { error: e.issues[0].message };
+  return { error: e instanceof Error ? e.message : "Не получилось сохранить" };
+}
+
+/* ---------- Товары: цветы, обёртки, ленты ---------- */
+
+const itemSchema = z.object({
+  name: z.string().trim().min(2, "Название — минимум 2 символа").max(60),
+  price: money,
+  color,
+  isActive: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+});
+
+export async function saveItem(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const data = itemSchema.parse({ name: fd.get("name"), price: fd.get("price"), color: fd.get("color"), isActive: fd.get("isActive") });
+    const id = String(fd.get("id") ?? "");
+    if (id) {
+      const r = await db.update(items).set(data).where(and(eq(items.id, id), eq(items.shopId, shopId))).returning({ id: items.id });
+      if (!r.length) return { error: "Позиция не найдена" };
+      return done();
+    }
+    const kind = z.enum(["flower", "wrapper", "ribbon"]).parse(fd.get("kind"));
+    await db.insert(items).values({ ...data, shopId, kind, sort: 100 });
+    return done("Добавлено");
+  } catch (e) { return fail(e); }
+}
+
+export async function deleteItem(shopId: string, id: string): Promise<ActionResult> {
+  try {
+    await assertShopAccess(shopId);
+    const it = await db.query.items.findFirst({ where: and(eq(items.id, id), eq(items.shopId, shopId)) });
+    if (!it) return { error: "Позиция не найдена" };
+    if (it.isStandard) return { error: "Стандартную позицию можно только скрыть" };
+    const used = (await db.select({ c: bouquets.composition }).from(bouquets).where(eq(bouquets.shopId, shopId)))
+      .some(({ c }) => c.flowers[id] || c.wrapperId === id || c.ribbonId === id);
+    if (used) return { error: "Позиция есть в готовом букете. Уберите её из букета или просто скройте" };
+    await db.delete(items).where(eq(items.id, id));
+    return done("Удалено");
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Готовые букеты ---------- */
+
+const bouquetSchema = z.object({
+  name: z.string().trim().min(2, "Название — минимум 2 символа").max(60),
+  description: z.string().trim().max(240),
+  price: money.refine((n) => n > 0, "Укажите цену букета"),
+  isActive: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+});
+
+export async function saveBouquet(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const base = bouquetSchema.parse({ name: fd.get("name"), description: fd.get("description") ?? "", price: fd.get("price"), isActive: fd.get("isActive") });
+    const shopItems = await db.select().from(items).where(eq(items.shopId, shopId));
+    const ids = new Map(shopItems.map((i) => [i.id, i.kind]));
+    const flowers: Record<string, number> = {};
+    for (const [k, v] of fd.entries()) {
+      if (!k.startsWith("f:")) continue;
+      const id = k.slice(2);
+      const n = Math.floor(Number(v));
+      if (ids.get(id) === "flower" && n > 0) flowers[id] = Math.min(101, n);
+    }
+    if (!Object.keys(flowers).length) return { error: "Добавьте в состав хотя бы один цветок" };
+    const wrapperId = String(fd.get("wrapperId") || "") || null;
+    const ribbonId = String(fd.get("ribbonId") || "") || null;
+    if (wrapperId && ids.get(wrapperId) !== "wrapper") return { error: "Обёртка не найдена" };
+    if (ribbonId && ids.get(ribbonId) !== "ribbon") return { error: "Лента не найдена" };
+    const composition = { flowers, wrapperId, ribbonId, doubleLayer: !!wrapperId && fd.get("doubleLayer") === "on" };
+    const id = String(fd.get("id") ?? "");
+    if (id) {
+      const r = await db.update(bouquets).set({ ...base, composition }).where(and(eq(bouquets.id, id), eq(bouquets.shopId, shopId))).returning({ id: bouquets.id });
+      if (!r.length) return { error: "Букет не найден" };
+      return done();
+    }
+    await db.insert(bouquets).values({ ...base, composition, shopId, sort: 100 });
+    return done("Букет добавлен");
+  } catch (e) { return fail(e); }
+}
+
+export async function deleteBouquet(shopId: string, id: string): Promise<ActionResult> {
+  try {
+    await assertShopAccess(shopId);
+    await db.delete(bouquets).where(and(eq(bouquets.id, id), eq(bouquets.shopId, shopId)));
+    return done("Удалено");
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Профиль магазина ---------- */
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2, "Укажите название").max(60),
+  description: z.string().trim().max(400),
+  address: z.string().trim().min(5, "Укажите адрес").max(160),
+  phone: z.string().trim().regex(/^\+?[0-9 ()-]{10,18}$/, "Проверьте телефон"),
+  accent: color,
+  doubleLayerPrice: money,
+});
+
+export async function saveProfile(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    await assertShopAccess(shopId);
+    const data = profileSchema.parse(Object.fromEntries(fd));
+    await db.update(shops).set(data).where(eq(shops.id, shopId));
+    revalidatePath("/", "layout");
+    return { ok: "Сохранено" };
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Заказы ---------- */
+
+const NEXT: Record<string, string[]> = {
+  new: ["accepted", "rejected"],
+  accepted: ["in_progress", "rejected"],
+  in_progress: ["delivering"],
+  delivering: ["completed"],
+};
+
+export async function setOrderStatus(shopId: string, orderId: string, status: string, note?: string): Promise<ActionResult> {
+  try {
+    const { user } = await assertShopAccess(shopId);
+    const o = await db.query.orders.findFirst({ where: and(eq(orders.id, orderId), eq(orders.shopId, shopId)) });
+    if (!o) return { error: "Заказ не найден" };
+    const allowed = user.role === "admin" ? [...(NEXT[o.status] ?? []), "cancelled"] : NEXT[o.status] ?? [];
+    if (!allowed.includes(status)) return { error: "Этот шаг сейчас недоступен — обновите страницу" };
+    if (status === "rejected" && !note?.trim()) return { error: "Напишите покупателю причину отказа" };
+    await db.update(orders).set({
+      status: status as typeof o.status, updatedAt: new Date(),
+      ...(note?.trim() ? { shopNote: note.trim().slice(0, 300) } : {}),
+    }).where(eq(orders.id, orderId));
+    revalidatePath("/panel", "layout");
+    revalidatePath("/admin", "layout");
+    return { ok: "Статус обновлён" };
+  } catch (e) { return fail(e); }
+}

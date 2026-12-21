@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+/*
+  Дизайн-система Flora.
+  Основа как у маркетплейсов: белые поверхности, прохладный светло-сиреневый фон, крупные понятные кнопки.
+  Акцент — ягодный (глазурь, пион), второй — шалфей (листья, «готово»).
+*/
+@theme {
+  --font-sans: "Manrope Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #1e1a22;
+  --color-muted: #6e6675;
+  --color-line: #e7e3ea;
+  --color-mist: #f5f4f7;
+  --color-paper: #ffffff;
+  --color-berry: #9e2a55;
+  --color-berry-dark: #84214a;
+  --color-blush: #f6e7ec;
+  --color-sage: #4f6b57;
+  --color-sage-soft: #e7efe8;
+  --color-amber: #b7791f;
+  --color-amber-soft: #fbf1df;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+}
+
+@layer base {
+:root { color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  font-feature-settings: "tnum" 0;
+}
+h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.15; }
+:focus-visible { outline: 2px solid var(--color-berry); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+}
+
+@layer components {
+/* Каркас */
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 768px) { .wrap { padding: 0 24px; } }
+
+/* Кнопки */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 700; font-size: 15px;
+  background: var(--color-berry); color: #fff; border: 1px solid transparent; cursor: pointer;
+  transition: background .15s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--color-berry-dark); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-lg { height: 52px; padding: 0 26px; font-size: 16px; border-radius: 14px; }
+.btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+.btn-ghost { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-line); }
+.btn-ghost:hover { background: var(--color-mist); }
+.btn-sage { background: var(--color-sage); }
+.btn-sage:hover { background: #435c4a; }
+.btn-danger { background: var(--color-paper); color: var(--color-danger); border-color: #f1c9c5; }
+.btn-danger:hover { background: var(--color-danger-soft); }
+.link { color: var(--color-berry); font-weight: 600; }
+.link:hover { text-decoration: underline; }
+
+/* Поверхности */
+.panel { background: var(--color-paper); border: 1px solid var(--color-line); border-radius: 18px; }
+.tile { background: var(--color-paper); border-radius: 16px; }
+
+/* Формы */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span { font-size: 13px; font-weight: 600; color: var(--color-muted); }
+.input, .select, .textarea {
+  width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--color-line);
+  background: var(--color-paper); color: var(--color-ink); font: inherit;
+}
+.textarea { height: auto; min-height: 88px; padding: 10px 14px; resize: vertical; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--color-berry); box-shadow: 0 0 0 3px var(--color-blush); }
+.input-sm { height: 36px; border-radius: 10px; padding: 0 10px; }
+
+/* Бейджи и чипы */
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.badge-new { background: var(--color-blush); color: var(--color-berry); }
+.badge-work { background: var(--color-amber-soft); color: var(--color-amber); }
+.badge-done { background: var(--color-sage-soft); color: var(--color-sage); }
+.badge-bad { background: var(--color-danger-soft); color: var(--color-danger); }
+.badge-muted { background: var(--color-mist); color: var(--color-muted); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--color-line); background: var(--color-paper); font-weight: 600; font-size: 14px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { border-color: var(--color-berry); background: var(--color-blush); color: var(--color-berry); }
+.swatch { width: 18px; height: 18px; border-radius: 999px; border: 1px solid rgba(0,0,0,.12); flex: none; }
+
+/* Таблицы в кабинетах */
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th { text-align: left; font-weight: 600; color: var(--color-muted); font-size: 13px; padding: 10px 12px; border-bottom: 1px solid var(--color-line); }
+.table td { padding: 12px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+
+.stars { color: #d08a1e; letter-spacing: 1px; }
+.notice { padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.notice-ok { background: var(--color-sage-soft); color: var(--color-sage); }
+.notice-err { background: var(--color-danger-soft); color: var(--color-danger); }
+.notice-info { background: var(--color-blush); color: var(--color-berry-dark); }
+
+.skeleton { background: linear-gradient(90deg, #eeecf1, #f7f6f9, #eeecf1); background-size: 200% 100%; animation: sk 1.4s infinite; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+.sheet-in { animation: sheet .22s ease-out; }
+@keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
+.fade-in { animation: fade .18s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+
+/* Скрытый, но доступный текст */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

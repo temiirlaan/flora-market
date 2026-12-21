@@ -1,0 +1,40 @@
+import { and, count, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { orders } from "@/db/schema";
+import { requireShop } from "@/lib/auth";
+import { Shell } from "@/components/Shell";
+import { ShopLogo } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+
+export default async function PanelLayout({ children }: { children: React.ReactNode }) {
+  const { user, shop } = await requireShop();
+  const [{ n }] = await db.select({ n: count() }).from(orders).where(and(eq(orders.shopId, shop.id), eq(orders.status, "new")));
+  return (
+    <Shell
+      title="Кабинет магазина"
+      user={user}
+      subtitle={
+        <div className="flex items-center gap-3">
+          <ShopLogo name={shop.name} accent={shop.accent} logo={null} size={36} />
+          <div className="min-w-0">
+            <div className="truncate font-bold">{shop.name}</div>
+            <div className="text-xs text-muted">{shop.status === "active" ? "Опубликован" : shop.status === "pending" ? "На проверке" : "Скрыт"}</div>
+          </div>
+        </div>
+      }
+      nav={[
+        { href: "/panel", label: "Заказы", badge: Number(n) },
+        { href: "/panel/catalog", label: "Цветы и упаковка" },
+        { href: "/panel/bouquets", label: "Готовые букеты" },
+        { href: "/panel/settings", label: "Профиль магазина" },
+        { href: `/s/${shop.slug}`, label: "Витрина магазина" },
+      ]}
+    >
+      {user.role === "admin" && <p className="notice notice-info mb-5">Вы смотрите кабинет как администратор.</p>}
+      {shop.status === "pending" && <p className="notice notice-info mb-5">Магазин на проверке у администратора. Пока заполните каталог — покупатели увидят его после одобрения.</p>}
+      {shop.status === "hidden" && <p className="notice notice-err mb-5">Магазин скрыт администратором и не принимает заказы.</p>}
+      {children}
+    </Shell>
+  );
+}

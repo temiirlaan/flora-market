@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flora}
+      POSTGRES_DB: flora
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flora"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://flora:${POSTGRES_PASSWORD:-flora}@db:5432/flora
+      STORAGE_DIR: /data
+      PHOTO_PROVIDER: ${PHOTO_PROVIDER:-local}
+      REMOVEBG_API_KEY: ${REMOVEBG_API_KEY:-}
+      AUTO_APPROVE_PHOTOS: ${AUTO_APPROVE_PHOTOS:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@flora.kz}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345}
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/data
+
+volumes:
+  pgdata:
+  uploads:

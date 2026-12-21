@@ -1,0 +1,184 @@
+import { expect, test, type Page } from "@playwright/test";
+import path from "node:path";
+import { readdirSync } from "node:fs";
+
+const run = Date.now().toString(36);
+const customer = { name: "Тест", email: `client-${run}@test.kz`, phone: "+7 701 555 55 55", password: "Client12345" };
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Почта").fill(email);
+  await page.getByLabel("Пароль").fill(password);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+async function logout(page: Page) {
+  await page.getByRole("button", { name: "Выйти" }).click();
+  await page.waitForURL("/");
+}
+
+test.describe.serial("Покупатель → магазин → отзыв", () => {
+  let orderNo = "";
+
+  test("покупатель собирает заказ из готового и изменённого букета", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/register");
+    await page.getByLabel("Имя").fill(customer.name);
+    await page.getByLabel("Телефон").fill(customer.phone);
+    await page.getByLabel("Почта").fill(customer.email);
+    await page.getByLabel("Пароль").fill(customer.password);
+    await page.getByRole("button", { name: "Создать аккаунт" }).click();
+    await page.waitForURL("/");
+
+    await page.goto("/s/orange");
+    await page.getByRole("button", { name: /Нежность/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Пион розовый × 5")).toBeVisible();
+    await dialog.getByRole("button", { name: "Добавить в корзину" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("link", { name: /Корзина, 1/ })).toBeVisible();
+
+    await page.getByRole("button", { name: /Весна/ }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Изменить в конструкторе" }).click();
+    await page.waitForURL(/\/build\?from=/);
+    const tulips = page.getByRole("textbox", { name: "Тюльпан розовый" });
+    await expect(tulips).toHaveValue("11");
+    await expect(page.getByText("Готовый букет «Весна»")).toBeVisible();
+    await page.getByRole("group", { name: "Количество: Тюльпан розовый" }).getByRole("button", { name: "Добавить один" }).click();
+    await expect(tulips).toHaveValue("12");
+    await expect(page.getByText("Готовый букет «Весна»")).toBeHidden();
+    await page.getByRole("button", { name: "В корзину" }).click();
+    await page.waitForURL(/\/cart/);
+    await expect(page.getByText("Весна, изменённый")).toBeVisible();
+    await expect(page.getByText("Тюльпан розовый × 12")).toBeVisible();
+
+    await page.getByRole("link", { name: "Перейти к оформлению" }).click();
+    await page.getByLabel("Адрес доставки").fill("Алматы, ул. Тестовая, 1, кв. 2");
+    await page.getByRole("button", { name: "Подтвердить заказ" }).click();
+    await page.waitForURL(/\/account\?placed=1/);
+    await expect(page.getByText("Заказ отправлен в магазин.")).toBeVisible();
+    const h = await page.getByRole("heading", { name: /Заказ №\d+/ }).first().textContent();
+    orderNo = h!.match(/\d+/)![0];
+    await expect(page.getByText("Новый").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Корзина, 0/ })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("магазин видит картинку и состав и ведёт заказ до доставки", async ({ page }) => {
+    await login(page, "orange@flora.kz", "Shop12345");
+    await page.waitForURL("/panel");
+    const card = page.locator("article").filter({ has: page.getByRole("heading", { name: `№${orderNo}`, exact: true }) });
+    await expect(card).toBeVisible();
+    await expect(card.getByText("Тюльпан розовый × 12")).toBeVisible();
+    await expect(card.getByAltText("Макет: Весна, изменённый")).toBeVisible();
+    await expect(card.getByAltText("Макет: Нежность")).toBeVisible();
+    const steps: [string, string][] = [["Принять заказ", "Принят"], ["Начать сборку", "Собирается"], ["Передать курьеру", "Доставляется"], ["Заказ доставлен", "Выполнен"]];
+    for (const [i, [step, status]] of steps.entries()) {
+      await page.goto("/panel?tab=" + (i === 0 ? "new" : "work"));
+      const c = page.locator("article").filter({ has: page.getByRole("heading", { name: `№${orderNo}`, exact: true }) });
+      await c.getByRole("button", { name: step }).click();
+      await expect(c.getByRole("button", { name: step })).toBeHidden();
+      await page.goto("/panel?tab=" + (status === "Выполнен" ? "done" : "work"));
+      await expect(page.locator("article").filter({ has: page.getByRole("heading", { name: `№${orderNo}`, exact: true }) }).getByText(status, { exact: true })).toBeVisible();
+    }
+  });
+
+  test("покупатель оставляет отзыв", async ({ page }) => {
+    await login(page, customer.email, customer.password);
+    await page.goto("/account");
+    const card = page.locator("article").filter({ has: page.getByRole("heading", { name: `Заказ №${orderNo}`, exact: true }) });
+    await expect(card.getByText("Выполнен")).toBeVisible();
+    await card.getByRole("radio", { name: "5 из 5" }).click();
+    await card.getByPlaceholder("Что понравилось").fill(`Букет как на картинке ${run}`);
+    await card.getByRole("button", { name: "Отправить отзыв" }).click();
+    await expect(card.getByText("Ваша оценка:")).toBeVisible();
+    await page.goto("/s/orange");
+    await expect(page.getByText(`Букет как на картинке ${run}`)).toBeVisible();
+  });
+});
+
+test.describe.serial("Админ и новый магазин", () => {
+  const owner = { email: `owner-${run}@test.kz`, password: "Owner12345" };
+  const shopName = `Тест ${run}`;
+
+  test("права доступа по ролям", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin/);
+    await page.goto("/panel");
+    await expect(page).toHaveURL(/\/login/);
+    await login(page, "client@flora.kz", "Client12345");
+    await page.goto("/admin");
+    await expect(page).toHaveURL("/");
+    await page.goto("/panel");
+    await expect(page).toHaveURL("/");
+  });
+
+  test("админ создаёт владельца и магазин, магазин загружает фото, админ одобряет", async ({ page }) => {
+    await login(page, "admin@flora.kz", "Admin12345");
+    await page.waitForURL("/admin");
+    await expect(page.getByText("Заказов за 30 дней")).toBeVisible();
+
+    await page.goto("/admin/users");
+    const form = page.locator("form", { has: page.getByRole("button", { name: "Создать" }) });
+    await form.getByLabel("Имя").fill("Владелец");
+    await form.getByLabel("Почта (логин)").fill(owner.email);
+    await form.getByLabel("Пароль", { exact: true }).fill(owner.password);
+    await form.locator('select[name="role"]').selectOption("shop");
+    await form.getByRole("button", { name: "Создать" }).click();
+    await expect(page.getByText(`Пользователь ${owner.email} создан`)).toBeVisible();
+
+    await page.goto("/admin/shops");
+    await page.getByLabel("Название").fill(shopName);
+    await page.getByLabel("Почта владельца").fill(owner.email);
+    await page.getByLabel("Адрес").fill("Алматы, ул. Проверочная, 5");
+    await page.getByRole("button", { name: "Создать магазин" }).click();
+    await expect(page.getByText(`Магазин «${shopName}» создан`)).toBeVisible();
+    await logout(page);
+
+    await login(page, owner.email, owner.password);
+    await page.goto("/panel/catalog");
+    await page.getByRole("button", { name: "+ Добавить цветок" }).click();
+    const add = page.locator("form", { has: page.getByRole("button", { name: "Добавить", exact: true }) });
+    await add.getByLabel("Название").fill("Роза тестовая");
+    await add.getByLabel("Цена, ₸").fill("777");
+    await add.getByRole("button", { name: "Добавить", exact: true }).click();
+    await expect(add.getByText("Добавлено")).toBeVisible();
+
+    const row = page.locator("form", { has: page.locator('input[value="Роза тестовая"]') });
+    const demo = path.resolve("storage/demo-cache");
+    const file = readdirSync(demo).find((f) => f.startsWith("photo-1644063097719"))!;
+    await row.locator('input[type="file"]').setInputFiles(path.join(demo, file));
+    await expect(row.getByText("На модерации")).toBeVisible({ timeout: 90_000 });
+    await logout(page);
+
+    await login(page, "admin@flora.kz", "Admin12345");
+    await page.goto("/admin/moderation");
+    const fig = page.locator("figure", { hasText: "Роза тестовая" });
+    await fig.getByRole("button", { name: "Одобрить" }).click();
+    await expect(fig).toBeHidden();
+  });
+
+  test("фото нового цветка появляется в конструкторе", async ({ page }) => {
+    await page.goto("/c/flowers");
+    await page.getByRole("link", { name: new RegExp(shopName) }).click();
+    await page.getByRole("link", { name: "Создать свой букет" }).click();
+    const img = page.locator("li", { hasText: "Роза тестовая" }).locator("img");
+    await expect(img).toBeVisible();
+    await page.getByRole("button", { name: "Добавить один" }).first().click();
+    await expect(page.getByText("777 ₸").last()).toBeVisible();
+  });
+
+  test("заявка партнёра ждёт одобрения", async ({ page }) => {
+    await page.goto("/partners");
+    await page.getByLabel("Название магазина").fill(`Заявка ${run}`);
+    await page.getByLabel("Адрес магазина").fill("Алматы, ул. Заявочная, 7");
+    await page.getByLabel("Ваше имя").fill("Партнёр");
+    await page.getByLabel("Телефон").fill("+7 702 111 11 11");
+    await page.getByLabel("Почта для входа").fill(`partner-${run}@test.kz`);
+    await page.getByLabel("Пароль").fill("Partner12345");
+    await page.getByRole("button", { name: "Подать заявку" }).click();
+    await page.waitForURL("/panel");
+    await expect(page.getByText("Магазин на проверке у администратора")).toBeVisible();
+  });
+});

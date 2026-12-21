@@ -1,0 +1,135 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, inArray } from "drizzle-orm";
+import sharp from "sharp";
+import { z } from "zod";
+import { db } from "@/db";
+import { bouquets, items, orderItems, orders, photos, reviews, shops } from "@/db/schema";
+import { getUser } from "@/lib/auth";
+import { describe } from "@/lib/describe";
+import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
+import { saveFile } from "@/lib/storage";
+
+const compositionSchema = z.object({
+  flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
+  wrapperId: z.string().uuid().nullable(),
+  ribbonId: z.string().uuid().nullable(),
+  doubleLayer: z.boolean(),
+});
+const orderSchema = z.object({
+  recipientName: z.string().trim().min(2, "Укажите имя получателя").max(80),
+  phone: z.string().trim().regex(/^\+?[0-9 ()-]{10,18}$/, "Проверьте телефон получателя"),
+  address: z.string().trim().min(5, "Укажите адрес доставки").max(300),
+  deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Выберите дату"),
+  deliveryTime: z.string().min(3).max(40),
+  comment: z.string().max(500),
+  lines: z.array(z.object({
+    shopId: z.string().uuid(),
+    bouquetId: z.string().uuid().nullable(),
+    composition: compositionSchema,
+    qty: z.number().int().min(1).max(20),
+    preview: z.string().nullable(),
+    title: z.string().max(120),
+    clientPrice: z.number(),
+  })).min(1, "Корзина пуста").max(30),
+});
+
+async function savePreview(preview: string | null): Promise<string | null> {
+  if (!preview?.startsWith("data:image/")) return null;
+  const b64 = preview.split(",")[1] ?? "";
+  if (b64.length > 1_400_000) return null;
+  try {
+    const out = await sharp(Buffer.from(b64, "base64")).resize(600, 720, { fit: "inside" }).webp({ quality: 84 }).toBuffer();
+    return await saveFile("orders", "webp", out);
+  } catch {
+    return null;
+  }
+}
+
+export async function placeOrder(input: unknown): Promise<{ error?: string; count?: number }> {
+  const user = await getUser();
+  if (!user) return { error: "Войдите, чтобы оформить заказ" };
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  const date = new Date(d.deliveryDate + "T23:59:59+05:00");
+  if (Number.isNaN(date.getTime()) || date.getTime() < Date.now()) return { error: "Дата доставки уже прошла" };
+
+  const shopIds = [...new Set(d.lines.map((l) => l.shopId))];
+  const shopRows = await db.select().from(shops).where(and(inArray(shops.id, shopIds), eq(shops.status, "active")));
+  if (shopRows.length !== shopIds.length) return { error: "Один из магазинов сейчас не принимает заказы. Удалите его букеты из корзины" };
+  const itemRows = await db.select().from(items).where(and(inArray(items.shopId, shopIds), eq(items.isActive, true)));
+  const bqIds = d.lines.map((l) => l.bouquetId).filter((x): x is string => !!x);
+  const bqRows = bqIds.length ? await db.select().from(bouquets).where(inArray(bouquets.id, bqIds)) : [];
+  const bqPhotoIds = bqRows.map((b) => b.photoId).filter((x): x is string => !!x);
+  const bqPhotos = bqPhotoIds.length ? await db.select().from(photos).where(inArray(photos.id, bqPhotoIds)) : [];
+
+  // Пересчитываем всё на сервере: цене из браузера не доверяем.
+  const prepared: { shopId: string; title: string; config: z.infer<typeof compositionSchema> & { bouquetId: string | null }; lines: string[]; price: number; qty: number; previewPath: string | null }[] = [];
+  let changedPrice = false;
+  for (const l of d.lines) {
+    const shopItems = itemRows.filter((i) => i.shopId === l.shopId);
+    const ids = new Set(shopItems.map((i) => i.id));
+    const c = l.composition;
+    const unknown = Object.keys(c.flowers).some((id) => !ids.has(id)) || (c.wrapperId && !ids.has(c.wrapperId)) || (c.ribbonId && !ids.has(c.ribbonId));
+    if (unknown) return { error: `В букете «${l.title}» есть позиция, которой больше нет в магазине. Удалите его из корзины и соберите заново` };
+    const n = flowerCount(c);
+    if (n < 1 || n > MAX_STEMS_TOTAL) return { error: `Проверьте количество цветов в букете «${l.title}»` };
+    const shop = shopRows.find((s) => s.id === l.shopId)!;
+    const bq = l.bouquetId ? bqRows.find((b) => b.id === l.bouquetId && b.shopId === l.shopId && b.isActive) : undefined;
+    const isTemplate = !!bq && sameComposition(c, bq.composition);
+    const price = isTemplate ? bq!.price : compositionPrice(c, shopItems, shop.doubleLayerPrice);
+    if (price !== l.clientPrice) changedPrice = true;
+    let previewPath: string | null = null;
+    if (isTemplate && bq!.photoId) previewPath = bqPhotos.find((p) => p.id === bq!.photoId && p.status === "ready")?.processedPath ?? null;
+    if (!previewPath) previewPath = await savePreview(l.preview);
+    prepared.push({
+      shopId: l.shopId,
+      title: isTemplate ? bq!.name : l.title.slice(0, 120) || "Свой букет",
+      config: { ...c, bouquetId: bq?.id ?? null },
+      lines: describe(c, shopItems),
+      price, qty: l.qty, previewPath,
+    });
+  }
+  if (changedPrice) return { error: "Магазин обновил цены. Откройте корзину, удалите изменившиеся букеты и добавьте их снова" };
+
+  await db.transaction(async (tx) => {
+    for (const shopId of shopIds) {
+      const mine = prepared.filter((p) => p.shopId === shopId);
+      const total = mine.reduce((a, p) => a + p.price * p.qty, 0);
+      const [o] = await tx.insert(orders).values({
+        customerId: user.id, shopId, total, recipientName: d.recipientName, phone: d.phone, address: d.address,
+        deliveryDate: d.deliveryDate, deliveryTime: d.deliveryTime, comment: d.comment.trim(),
+      }).returning();
+      await tx.insert(orderItems).values(mine.map((p) => ({ orderId: o.id, title: p.title, config: p.config, lines: p.lines, price: p.price, qty: p.qty, previewPath: p.previewPath })));
+    }
+  });
+  revalidatePath("/account");
+  return { count: shopIds.length };
+}
+
+export async function cancelOrder(orderId: string) {
+  const user = await getUser();
+  if (!user) return;
+  const o = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!o || o.customerId !== user.id || o.status !== "new") return;
+  await db.update(orders).set({ status: "cancelled", updatedAt: new Date() }).where(eq(orders.id, orderId));
+  revalidatePath("/account");
+}
+
+export async function leaveReview(orderId: string, _: unknown, fd: FormData): Promise<{ error?: string; ok?: boolean }> {
+  const user = await getUser();
+  if (!user) return { error: "Войдите" };
+  const o = await db.query.orders.findFirst({ where: eq(orders.id, orderId) });
+  if (!o || o.customerId !== user.id) return { error: "Заказ не найден" };
+  if (o.status !== "completed") return { error: "Отзыв можно оставить после получения заказа" };
+  const rating = Number(fd.get("rating"));
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Поставьте оценку от 1 до 5" };
+  const text = String(fd.get("text") ?? "").trim().slice(0, 1000);
+  const exists = await db.query.reviews.findFirst({ where: eq(reviews.orderId, orderId) });
+  if (exists) return { error: "Вы уже оставили отзыв на этот заказ" };
+  await db.insert(reviews).values({ orderId, shopId: o.shopId, customerId: user.id, authorName: user.name.split(" ")[0], rating, text });
+  revalidatePath("/account");
+  return { ok: true };
+}
