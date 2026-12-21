@@ -6,7 +6,7 @@ export function Rating({ value, count, size = "sm" }: { value: number; count: nu
   if (!count) return <span className="text-sm text-muted">Пока без отзывов</span>;
   return (
     <span className={`inline-flex items-center gap-1.5 ${size === "md" ? "text-[15px]" : "text-sm"}`}>
-      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden><path fill="#d08a1e" d="m10 1.6 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.5l-5.1 2.8L6 11.6l-4.3-4 5.8-.7z" /></svg>
+      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden><path fill="#e0a21a" d="m10 1.6 2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.5l-5.1 2.8L6 11.6l-4.3-4 5.8-.7z" /></svg>
       <b>{value.toFixed(1)}</b>
       <span className="text-muted">· {count} {plural(count, "отзыв", "отзыва", "отзывов")}</span>
     </span>

@@ -28,7 +28,7 @@ export default async function Home() {
       <section className="border-b border-line bg-paper">
         <div className="wrap grid items-center gap-10 py-10 md:grid-cols-[1.05fr_1fr] md:py-16">
           <div>
-            <h1 className="text-[40px] font-extrabold md:text-[56px]">Букет, который вы собрали сами</h1>
+            <h1 className="text-[34px] font-extrabold md:text-[48px]">Букет, который вы собрали сами</h1>
             <p className="mt-5 max-w-lg text-[17px] text-muted">
               Выберите цветочный магазин Алматы, сложите букет из его цветов, обёртки и ленты — и магазин соберёт его точно по вашей картинке.
             </p>

@@ -9,7 +9,7 @@ export function HeroDemo({ items, composition }: { items: CatalogItem[]; composi
   const [c, setC] = useState(composition);
   const wrappers = items.filter((i) => i.kind === "wrapper");
   return (
-    <div className="overflow-hidden rounded-[28px] border border-line bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#f6e7ec_75%)]">
+    <div className="overflow-hidden rounded-[28px] border border-line bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#fde9e4_75%)]">
       <div className="mx-auto max-w-[460px]">
         <BouquetCanvas composition={c} items={items} label="Пример букета из конструктора" />
       </div>

@@ -476,14 +476,14 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput)
   if (input.ribbon && drawn.length) ribbonBow(ctx, g.cx, g.bindY - 6, input.ribbon);
 
   if (!drawn.length) {
-    ctx.fillStyle = "#6e6675";
-    ctx.font = "600 20px 'Manrope Variable', system-ui, sans-serif";
+    ctx.fillStyle = "#76574f";
+    ctx.font = "600 20px 'Nunito Variable', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("Добавьте цветы — букет появится здесь", CANVAS_W / 2, 230);
   }
   if (list.length > MAX_DRAWN) {
-    ctx.fillStyle = "rgba(30,26,34,0.72)";
-    ctx.font = "600 15px 'Manrope Variable', system-ui, sans-serif";
+    ctx.fillStyle = "rgba(58,30,27,0.72)";
+    ctx.font = "600 15px 'Nunito Variable', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`На картинке ${MAX_DRAWN} из ${list.length} цветов`, CANVAS_W / 2, 712);
   }

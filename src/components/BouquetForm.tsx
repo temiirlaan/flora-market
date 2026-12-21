@@ -30,7 +30,7 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
       <input type="hidden" name="shopId" value={shopId} />
       {b && <input type="hidden" name="id" value={b.id} />}
       <div className="flex flex-col gap-2">
-        <div className="overflow-hidden rounded-2xl border border-line bg-[radial-gradient(circle_at_50%_35%,#fff,#f5eef1)]">
+        <div className="overflow-hidden rounded-2xl border border-line bg-[radial-gradient(circle_at_50%_35%,#fff,#fde9e4)]">
           {b?.photo?.url
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={b.photo.url} alt="" className="aspect-[5/6] w-full object-cover" />

@@ -7,7 +7,7 @@ type S = { slug: string; name: string; accent: string; logo: PhotoView; descript
 
 export function ShopCard({ s }: { s: S }) {
   return (
-    <Link href={`/s/${s.slug}`} className="panel group flex flex-col gap-4 p-5 transition-colors hover:border-[#d9c7d1]">
+    <Link href={`/s/${s.slug}`} className="panel group flex flex-col gap-4 p-5 transition-colors hover:border-line-strong">
       <div className="flex items-center gap-4">
         <ShopLogo name={s.name} accent={s.accent} logo={s.logo} />
         <div className="min-w-0">
