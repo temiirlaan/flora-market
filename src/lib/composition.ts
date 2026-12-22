@@ -9,7 +9,6 @@ export const MAX_INSCRIPTION = 40;
 type Known = Pick<CatalogItem, "id" | "kind"> & { options?: CatalogItem["options"] };
 const EXTRA_KINDS: ItemKind[] = ["toy", "balloon"];
 
-export const emptyComposition = (): Composition => ({ flowers: {}, wrapperId: null, ribbonId: null, doubleLayer: false });
 
 export const hasFlowers = (c: Composition) => Object.values(c.flowers).some((n) => n > 0);
 export const hasCake = (c: Composition) => !!c.cake?.tiers.length;
