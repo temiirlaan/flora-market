@@ -25,7 +25,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
   const [cat, revs, lang] = await Promise.all([shopCatalog(shop.id), shopReviews(shop.id), getLang()]);
   const t = DICTS[lang];
   const bouquets = cat.bouquets.map((b) => ({ id: b.id, name: b.name, description: b.description, price: b.price, composition: b.composition, photo: b.photo }));
-  const items = cat.items.map(({ id, kind, name, price, color, isStandard, photo }) => ({ id, kind, name, price, color, isStandard, photo }));
+  const items = cat.items.map(({ id, kind, name, price, color, options, isStandard, photo }) => ({ id, kind, name, price, color, options, isStandard, photo }));
 
   return (
     <div className="pb-24">
@@ -51,7 +51,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
       </section>
 
       <section className="wrap py-8">
-        <h2 className="mb-4 text-2xl font-extrabold">{t.shop.ready}</h2>
+        <h2 className="mb-4 text-2xl font-extrabold">{shop.category === "cakes" ? t.shopView.readyCakes : t.shop.ready}</h2>
         <ShopView shop={{ id: shop.id, slug: shop.slug, name: shop.name }} items={items} bouquets={bouquets} />
       </section>
 

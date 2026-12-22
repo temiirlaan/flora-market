@@ -80,6 +80,7 @@ export async function createShop(_: R, fd: FormData): Promise<R> {
       name: z.string().trim().min(2, "Укажите название"),
       ownerEmail: z.string().trim().toLowerCase().email("Проверьте почту владельца"),
       address: z.string().trim().min(5, "Укажите адрес"),
+      category: z.enum(["flowers", "cakes"]).default("flowers"),
     }).parse(Object.fromEntries(fd));
     const owner = await db.query.users.findFirst({ where: eq(users.email, d.ownerEmail) });
     if (!owner) return { error: "Сначала создайте пользователя-владельца с этой почтой" };
@@ -87,8 +88,9 @@ export async function createShop(_: R, fd: FormData): Promise<R> {
     let slug = slugify(d.name);
     if (await db.query.shops.findFirst({ where: eq(shops.slug, slug) })) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
     await db.transaction(async (tx) => {
-      const [s] = await tx.insert(shops).values({ name: d.name, slug, address: d.address, ownerId: owner.id, status: "active", phone: owner.phone ?? "" }).returning();
-      await tx.insert(items).values(standardItems(s.id));
+      const [s] = await tx.insert(shops).values({ name: d.name, slug, address: d.address, ownerId: owner.id, category: d.category, status: "active", phone: owner.phone ?? "" }).returning();
+      const std = standardItems(s.id, d.category);
+      if (std.length) await tx.insert(items).values(std);
       if (owner.role === "customer") await tx.update(users).set({ role: "shop" }).where(eq(users.id, owner.id));
     });
     revalidatePath("/admin/shops");

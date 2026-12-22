@@ -28,7 +28,7 @@ export function OrderCard({ o, items, shopId, shopName, admin }: { o: Order; ite
               <div className="min-w-0">
                 <div className="font-bold">{i.title}{i.qty > 1 ? ` × ${i.qty}` : ""}</div>
                 <ul className="mt-1 space-y-0.5 text-[15px]">{i.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-                <div className="mt-1 text-sm text-muted">{money(i.price)} за букет</div>
+                <div className="mt-1 text-sm text-muted">{money(i.price)} за шт.</div>
               </div>
             </li>
           ))}

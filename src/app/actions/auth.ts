@@ -51,6 +51,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
 const partnerSchema = registerSchema.extend({
   shopName: z.string().trim().min(2, "Укажите название магазина"),
   address: z.string().trim().min(5, "Укажите адрес магазина"),
+  category: z.enum(["flowers", "cakes"]).default("flowers"),
 });
 
 export async function partnerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -63,8 +64,9 @@ export async function partnerAction(_: FormState, fd: FormData): Promise<FormSta
   if (await db.query.shops.findFirst({ where: eq(shops.slug, slug) })) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
   const userId = await db.transaction(async (tx) => {
     const [u] = await tx.insert(users).values({ name: d.name, email: d.email, phone: d.phone, passwordHash: await hashPassword(d.password), role: "shop" }).returning();
-    const [s] = await tx.insert(shops).values({ name: d.shopName, slug, address: d.address, phone: d.phone, ownerId: u.id, status: "pending", category: "flowers" }).returning();
-    await tx.insert(items).values(standardItems(s.id));
+    const [s] = await tx.insert(shops).values({ name: d.shopName, slug, address: d.address, phone: d.phone, ownerId: u.id, status: "pending", category: d.category }).returning();
+    const std = standardItems(s.id, d.category);
+    if (std.length) await tx.insert(items).values(std);
     return u.id;
   });
   await createSession(userId);

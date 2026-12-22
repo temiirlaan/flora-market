@@ -56,13 +56,14 @@ export function UserControls({ id, role, isBlocked, self }: { id: string; role: 
 export function CreateShopForm() {
   const [state, action, pending] = useActionState(createShop, undefined);
   return (
-    <form action={action} className="panel grid gap-3 p-5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+    <form action={action} className="panel grid gap-3 p-5 md:grid-cols-[1fr_1fr_1fr_170px_auto] md:items-end">
       <label className="field"><span>Название</span><input name="name" className="input" required /></label>
       <label className="field"><span>Почта владельца</span><input name="ownerEmail" type="email" className="input" required /></label>
       <label className="field"><span>Адрес</span><input name="address" className="input" required /></label>
+      <label className="field"><span>Раздел</span><select name="category" className="select"><option value="flowers">Цветочные</option><option value="cakes">Кондитерские</option></select></label>
       <button className="btn" disabled={pending}>Создать магазин</button>
-      {state?.error && <div className="md:col-span-4"><Notice kind="err">{state.error}</Notice></div>}
-      {state?.ok && <div className="md:col-span-4"><Notice kind="ok">{state.ok}</Notice></div>}
+      {state?.error && <div className="md:col-span-5"><Notice kind="err">{state.error}</Notice></div>}
+      {state?.ok && <div className="md:col-span-5"><Notice kind="ok">{state.ok}</Notice></div>}
     </form>
   );
 }

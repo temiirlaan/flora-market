@@ -31,6 +31,14 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
     checkoutPostcards(shopKey.split(",")).then((r) => { if (alive) setCards(r); });
     return () => { alive = false; };
   }, [shopKey]);
+  // открытка, выбранная в конструкторе: подставляем один раз, дальше решает покупатель
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (prefilled || !lines.length) return;
+    setPrefilled(true);
+    const fromBuilder = lines.filter((l) => l.postcardId).map((l) => [l.shopId, { postcardId: l.postcardId!, text: "" }] as const);
+    setPicked((p) => ({ ...Object.fromEntries(fromBuilder), ...p }));
+  }, [lines, prefilled]);
   const pickedCards = groups.map((g) => {
     const p = picked[g.shopId];
     const c = p && cards.find((x) => x.id === p.postcardId && x.shopId === g.shopId);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BouquetCanvas } from "./BouquetCanvas";
 import { cart } from "@/lib/cart";
-import { snapshotComposition } from "@/lib/bouquet-render";
+import { snapshotComposition } from "@/lib/scene-render";
 import { describe } from "@/lib/describe";
 import { money } from "@/lib/format";
 import { useDict } from "@/lib/i18n/client";
@@ -24,6 +24,7 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
   const [open, setOpen] = useState<ReadyBouquet | null>(null);
   const [added, setAdded] = useState(false);
   const t = useDict().shopView;
+  const cakes = items.some((i) => i.kind === "cake_tier");
 
   useEffect(() => {
     if (!open) return;
@@ -59,12 +60,12 @@ export function ShopView({ shop, items, bouquets }: { shop: ShopInfo; items: Cat
           ))}
         </div>
       ) : (
-        <p className="panel p-6 text-muted">{t.empty}</p>
+        <p className="panel p-6 text-muted">{cakes ? t.emptyCake : t.empty}</p>
       )}
 
       <Link href={`/s/${shop.slug}/build`} className="btn btn-lg fixed bottom-5 right-[max(20px,calc(50%-580px))] z-20 shadow-[0_10px_30px_rgba(158,42,85,0.35)]">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
-        {t.create}
+        {cakes ? t.createCake : t.create}
       </Link>
 
       {open && (

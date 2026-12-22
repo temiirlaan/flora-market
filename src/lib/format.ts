@@ -2,7 +2,7 @@ export const money = (n: number) => `${Math.round(n).toLocaleString("ru-RU").rep
 
 export const CATEGORIES = {
   flowers: { title: "Цветочные", short: "Букеты и композиции", active: true },
-  cakes: { title: "Кондитерские", short: "Торты, бенто, десерты", active: false },
+  cakes: { title: "Кондитерские", short: "Торты, бенто, десерты", active: true },
   bakery: { title: "Выпечка", short: "Пироги, эклеры, наборы", active: false },
   other: { title: "Другие", short: "Подарки и шары", active: false },
 } as const;

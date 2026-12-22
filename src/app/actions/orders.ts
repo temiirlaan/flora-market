@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { bouquets, items, orderItems, orders, photos, postcards, reviews, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
+import { cakeStands, extrasCount, fitsCatalog, isEmpty, MAX_EXTRAS } from "@/lib/composition";
+import { compositionSchema } from "@/lib/composition-schema";
 import { describe } from "@/lib/describe";
 import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
 import { saveFile } from "@/lib/storage";
@@ -14,12 +16,6 @@ import { PAYMENT_METHODS } from "@/lib/format";
 import { shopPostcards } from "@/lib/queries";
 import { linkButton, orderMessage, sendTelegram } from "@/lib/telegram";
 
-const compositionSchema = z.object({
-  flowers: z.record(z.string().uuid(), z.number().int().min(0).max(101)),
-  wrapperId: z.string().uuid().nullable(),
-  ribbonId: z.string().uuid().nullable(),
-  doubleLayer: z.boolean(),
-});
 const orderSchema = z.object({
   recipientName: z.string().trim().min(2, "Укажите имя получателя").max(80),
   phone: z.string().trim().regex(/^\+?[0-9 ()-]{10,18}$/, "Проверьте телефон получателя"),
@@ -81,7 +77,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
 
   const shopIds = [...new Set(d.lines.map((l) => l.shopId))];
   const shopRows = await db.select().from(shops).where(and(inArray(shops.id, shopIds), eq(shops.status, "active")));
-  if (shopRows.length !== shopIds.length) return { error: "Один из магазинов сейчас не принимает заказы. Удалите его букеты из корзины" };
+  if (shopRows.length !== shopIds.length) return { error: "Один из магазинов сейчас не принимает заказы. Удалите его товары из корзины" };
   const itemRows = await db.select().from(items).where(and(inArray(items.shopId, shopIds), eq(items.isActive, true)));
   const bqIds = d.lines.map((l) => l.bouquetId).filter((x): x is string => !!x);
   const bqRows = bqIds.length ? await db.select().from(bouquets).where(inArray(bouquets.id, bqIds)) : [];
@@ -93,12 +89,12 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
   let changedPrice = false;
   for (const l of d.lines) {
     const shopItems = itemRows.filter((i) => i.shopId === l.shopId);
-    const ids = new Set(shopItems.map((i) => i.id));
     const c = l.composition;
-    const unknown = Object.keys(c.flowers).some((id) => !ids.has(id)) || (c.wrapperId && !ids.has(c.wrapperId)) || (c.ribbonId && !ids.has(c.ribbonId));
-    if (unknown) return { error: `В букете «${l.title}» есть позиция, которой больше нет в магазине. Удалите его из корзины и соберите заново` };
-    const n = flowerCount(c);
-    if (n < 1 || n > MAX_STEMS_TOTAL) return { error: `Проверьте количество цветов в букете «${l.title}»` };
+    if (!fitsCatalog(c, shopItems)) return { error: `В заказе «${l.title}» есть позиция, которой больше нет в магазине. Удалите его из корзины и соберите заново` };
+    if (isEmpty(c)) return { error: `В заказе «${l.title}» ничего не выбрано` };
+    if (flowerCount(c) > MAX_STEMS_TOTAL) return { error: `Проверьте количество цветов в букете «${l.title}»` };
+    if (extrasCount(c) > MAX_EXTRAS) return { error: `Игрушек и шаров в одном заказе — не больше ${MAX_EXTRAS}` };
+    if (c.cake && !cakeStands(c.cake, shopItems)) return { error: `В торте «${l.title}» верхний ярус больше нижнего. Поменяйте их местами` };
     const shop = shopRows.find((s) => s.id === l.shopId)!;
     const bq = l.bouquetId ? bqRows.find((b) => b.id === l.bouquetId && b.shopId === l.shopId && b.isActive) : undefined;
     const isTemplate = !!bq && sameComposition(c, bq.composition);
@@ -109,7 +105,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
     if (!previewPath) previewPath = await savePreview(l.preview);
     prepared.push({
       shopId: l.shopId,
-      title: isTemplate ? bq!.name : l.title.slice(0, 120) || "Свой букет",
+      title: isTemplate ? bq!.name : l.title.slice(0, 120) || "Свой набор",
       config: { ...c, bouquetId: bq?.id ?? null },
       lines: describe(c, shopItems),
       price, qty: l.qty, previewPath,
@@ -126,7 +122,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
     pcByShop.set(p.shopId, { id: row.id, name: row.name, price: row.price, text: p.text });
   }
 
-  if (changedPrice) return { error: "Магазин обновил цены. Откройте корзину, удалите изменившиеся букеты и добавьте их снова" };
+  if (changedPrice) return { error: "Магазин обновил цены. Откройте корзину, удалите изменившиеся товары и добавьте их снова" };
 
   const created: { chatId: string; text: string }[] = [];
   await db.transaction(async (tx) => {

@@ -4,17 +4,18 @@ import { fileUrl } from "@/lib/storage";
 import { PageTitle } from "@/components/Shell";
 import { BouquetForm, NewBouquet } from "@/components/BouquetForm";
 
-export const metadata = { title: "Готовые букеты" };
+export const metadata = { title: "Готовые наборы" };
 
 export default async function BouquetsPage() {
   const { shop } = await requireShop();
   const cat = await shopCatalog(shop.id, true);
-  const items = cat.items.map(({ id, kind, name, price, color, isStandard, photo }) => ({ id, kind, name, price, color, isStandard, photo }));
+  const items = cat.items.map(({ id, kind, name, price, color, options, isStandard, photo }) => ({ id, kind, name, price, color, options, isStandard, photo }));
+  const cakes = shop.category === "cakes";
   return (
     <>
-      <PageTitle>Готовые букеты</PageTitle>
-      <p className="-mt-3 mb-5 max-w-2xl text-muted">Покупатель может заказать букет как есть или открыть его в конструкторе и изменить. Состав нужен, чтобы конструктор открылся с теми же цветами.</p>
-      <div className="mb-6"><NewBouquet shopId={shop.id} items={items} doubleLayerPrice={shop.doubleLayerPrice} /></div>
+      <PageTitle>{cakes ? "Готовые торты" : "Готовые букеты"}</PageTitle>
+      <p className="-mt-3 mb-5 max-w-2xl text-muted">Покупатель может заказать {cakes ? "торт" : "букет"} как есть или открыть его в конструкторе и изменить. Состав нужен, чтобы конструктор открылся с тем же набором.</p>
+      <div className="mb-6"><NewBouquet label={cakes ? "Новый торт" : "Новый букет"} shopId={shop.id} items={items} doubleLayerPrice={shop.doubleLayerPrice} /></div>
       <div className="flex flex-col gap-4">
         {cat.bouquets.map((b) => {
           const p = b.photoId ? cat.photos.get(b.photoId) : undefined;
