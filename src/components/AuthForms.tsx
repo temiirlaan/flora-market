@@ -40,10 +40,14 @@ export function RegisterForm({ next }: { next?: string }) {
 
 export function PartnerForm() {
   const [state, action, pending] = useActionState(partnerAction, undefined);
-  const t = useDict().auth;
+  const d = useDict();
+  const t = d.auth;
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <label className="field sm:col-span-2"><span>{t.shopName}</span><input name="shopName" className="input" required /></label>
+      <label className="field sm:col-span-2"><span>{t.shopKind}</span>
+        <select name="category" className="select"><option value="flowers">{d.cat.flowers.title}</option><option value="cakes">{d.cat.cakes.title}</option></select>
+      </label>
       <label className="field sm:col-span-2"><span>{t.shopAddress}</span><input name="address" className="input" required placeholder={t.shopAddressPh} /></label>
       <label className="field"><span>{t.yourName}</span><input name="name" className="input" required /></label>
       <label className="field"><span>{t.phone}</span><input name="phone" className="input" required inputMode="tel" placeholder="+7 700 000 00 00" /></label>

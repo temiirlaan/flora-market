@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { photos } from "@/db/schema";
 import { saveFile, readStored } from "./storage";
-import { idealizeCutout, idealizePhoto, removeBackground, UserError } from "./image-pipeline";
+import { cutoutSubject, idealizeCutout, idealizePhoto, UserError } from "./image-pipeline";
 export { UserError };
 
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
@@ -49,7 +49,7 @@ export async function processPhoto(id: string) {
   try {
     const input = await readStored(p.originalPath);
     let out: Buffer;
-    if (p.cutout) out = await idealizeCutout(await removeBackground(input));
+    if (p.cutout) out = await idealizeCutout(await cutoutSubject(input));
     else out = p.purpose === "logo" ? await idealizePhoto(input, 512, { w: 512, h: 512 }) : await idealizePhoto(input, 1400, { w: 1000, h: 1200 });
     const meta = await sharp(out).metadata();
     const processedPath = await saveFile("processed", "webp", out);

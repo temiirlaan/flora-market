@@ -5,6 +5,7 @@ import { deleteBouquet, saveBouquet } from "@/app/actions/panel";
 import { BouquetCanvas } from "./BouquetCanvas";
 import { PhotoUpload } from "./PhotoUpload";
 import { PhotoBadge, type PhotoState } from "./CatalogForms";
+import { CakeEditor, emptyCake, ExtrasPicker } from "./BuilderParts";
 import { Notice } from "./ui";
 import { money } from "@/lib/format";
 import { compositionPrice } from "@/lib/pricing";
@@ -23,6 +24,7 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
   const flowers = items.filter((i) => i.kind === "flower");
   const wrappers = items.filter((i) => i.kind === "wrapper");
   const ribbons = items.filter((i) => i.kind === "ribbon");
+  const sellsCakes = items.some((i) => i.kind === "cake_tier");
   const calc = compositionPrice(c, items, doubleLayerPrice);
 
   return (
@@ -39,7 +41,7 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
         {b ? (
           <>
             <PhotoBadge p={b.photo} />
-            <PhotoUpload shopId={shopId} target="bouquet" targetId={b.id} label={b.photo ? "Заменить фото" : "Загрузить фото букета"} compact />
+            <PhotoUpload shopId={shopId} target="bouquet" targetId={b.id} label={b.photo ? "Заменить фото" : "Загрузить фото"} compact />
             {!b.photo && <span className="text-xs text-muted">Пока фото нет, покупатели видят эту картинку.</span>}
           </>
         ) : <span className="text-xs text-muted">Фото можно загрузить после сохранения.</span>}
@@ -50,7 +52,10 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
           <label className="field"><span>Цена, ₸</span><input name="price" type="number" min={1} defaultValue={b?.price ?? ""} className="input" required /></label>
         </div>
         <label className="field"><span>Описание</span><input name="description" defaultValue={b?.description} className="input" maxLength={240} /></label>
-        <fieldset>
+        <input type="hidden" name="cake" value={JSON.stringify(c.cake ?? null)} />
+        <input type="hidden" name="extras" value={JSON.stringify(c.extras ?? {})} />
+        {sellsCakes && <CakeEditor cake={c.cake ?? emptyCake()} items={items} onChange={(cake) => setC({ ...c, cake: cake.tiers.length ? cake : null })} />}
+        {!!flowers.length && <><fieldset>
           <legend className="text-[13px] font-semibold text-muted">Состав, шт.</legend>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {flowers.map((f) => (
@@ -80,11 +85,12 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
             <input type="checkbox" name="doubleLayer" checked={c.doubleLayer} disabled={!c.wrapperId} onChange={(e) => setC({ ...c, doubleLayer: e.target.checked })} className="h-4 w-4 accent-[var(--color-berry)]" />
             Двойной слой
           </label>
-        </div>
-        <p className="text-sm text-muted">По ценам каталога этот состав стоит {money(calc)}. Цену готового букета вы задаёте сами.</p>
+        </div></>}
+        <ExtrasPicker extras={c.extras ?? {}} items={items} onChange={(extras) => setC({ ...c, extras })} />
+        <p className="text-sm text-muted">По ценам каталога этот состав стоит {money(calc)}. Цену на витрине вы задаёте сами.</p>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="isActive" defaultChecked={b?.isActive ?? true} className="h-4 w-4 accent-[var(--color-berry)]" /> На витрине</label>
-          <button className="btn" disabled={pending}>{pending ? "Сохраняем…" : b ? "Сохранить" : "Добавить букет"}</button>
+          <button className="btn" disabled={pending}>{pending ? "Сохраняем…" : b ? "Сохранить" : "Добавить на витрину"}</button>
           {b && <button type="button" className="btn btn-danger" disabled={del} onClick={() => { if (confirm(`Удалить «${b.name}»?`)) startDel(async () => { await deleteBouquet(shopId, b.id); }); }}>Удалить</button>}
           {!b && onDone && <button type="button" className="btn btn-ghost" onClick={onDone}>Отмена</button>}
         </div>
@@ -95,8 +101,8 @@ export function BouquetForm({ shopId, items, b, doubleLayerPrice, onDone }: { sh
   );
 }
 
-export function NewBouquet(props: { shopId: string; items: CatalogItem[]; doubleLayerPrice: number }) {
+export function NewBouquet({ label, ...props }: { label: string; shopId: string; items: CatalogItem[]; doubleLayerPrice: number }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>+ Новый букет</button>;
+  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>+ {label}</button>;
   return <div className="w-full"><BouquetForm {...props} onDone={() => setOpen(false)} /></div>;
 }

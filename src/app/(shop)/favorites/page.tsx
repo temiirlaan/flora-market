@@ -9,7 +9,7 @@ export async function generateMetadata() {
 
 export default async function FavoritesPage() {
   const [shops, t] = await Promise.all([listShops(), getDict()]);
-  const list = shops.map(({ slug, name, accent, logo, description, address, rating, reviews, bouquets }) => ({ slug, name, accent, logo, description, address, rating, reviews, bouquets }));
+  const list = shops.map(({ slug, category, name, accent, logo, description, address, rating, reviews, bouquets }) => ({ slug, category, name, accent, logo, description, address, rating, reviews, bouquets }));
   return (
     <div className="wrap py-8">
       <h1 className="text-3xl font-extrabold">{t.favorites.title}</h1>

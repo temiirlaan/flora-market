@@ -6,7 +6,8 @@
   Обёртка — два слоя (задний и передний), между ними зелень и цветы.
 */
 
-import type { CatalogItem, Composition } from "./types";
+import { flowerHead } from "./cutout";
+import { readAlpha, ready, rng, shade } from "./draw";
 
 export const CANVAS_W = 600;
 export const CANVAS_H = 720;
@@ -14,33 +15,14 @@ export const CANVAS_H = 720;
 export type RenderFlower = { id: string; color: string; count: number; img?: HTMLImageElement | null };
 export type RenderWrapper = { color: string; transparent: boolean; img?: HTMLImageElement | null } | null;
 export type RenderRibbon = { color: string; img?: HTMLImageElement | null } | null;
-export type RenderInput = {
+export type BouquetInput = {
   flowers: RenderFlower[];
   wrapper: RenderWrapper;
   ribbon: RenderRibbon;
   doubleLayer: boolean;
-  background?: string | null;
-  /** Подписи на холсте (язык и цвет темы). Без них — по-русски, цвет какао. */
-  text?: { empty: string; tooMany: (shown: number, total: number) => string; color: string };
 };
 
-const MAX_DRAWN = 90; // больше головок не видно глазу, а рисовать дорого
-
-function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const m = hex.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
-  if (!m) return [200, 200, 200];
-  return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
-}
-function shade(hex: string, k: number, a = 1) {
-  const [r, g, b] = hexToRgb(hex);
-  const f = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
-  return `rgba(${f(r)},${f(g)},${f(b)},${a})`;
-}
+export const MAX_DRAWN = 90; // больше головок не видно глазу, а рисовать дорого
 
 let noiseTile: HTMLCanvasElement | null = null;
 function noise(): HTMLCanvasElement {
@@ -89,6 +71,9 @@ function headPositions(n: number, g: Geo, seed: number) {
     const y = g.cy + Math.sin(a) * t * g.ry * jitter - (1 - t) * 18; // центр купола чуть выше
     out.push({ x, y, depth: y });
   }
+  // у маленьких букетов спираль даёт перекос вбок — возвращаем середину на место
+  const dx = out.reduce((s, p) => s + p.x, 0) / n - g.cx;
+  for (const p of out) p.x -= dx;
   return out;
 }
 
@@ -224,9 +209,10 @@ function frontLayer(ctx: CanvasRenderingContext2D, g: Geo, w: NonNullable<Render
     return;
   }
   const len = bindY - top + 10;
-  // два листа крест-накрест, как заворачивает флорист
-  sheet(ctx, w, cx + 6, bindY + 6, -0.26, len, rx * 1.25, 0.02, 5, true);
-  sheet(ctx, w, cx - 6, bindY + 6, 0.26, len * 0.96, rx * 1.25, 0.06, 7, true);
+  // два листа крест-накрест, как заворачивает флорист; вместе они чуть шире купола цветов
+  const angle = Math.atan((rx * 0.5) / len);
+  sheet(ctx, w, cx + 6, bindY + 6, -angle, len, rx * 1.35, 0.02, 5, true);
+  sheet(ctx, w, cx - 6, bindY + 6, angle, len * 0.96, rx * 1.35, 0.06, 7, true);
 }
 
 function leaf(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, wid: number, ang: number, col: string) {
@@ -266,40 +252,16 @@ function greenery(ctx: CanvasRenderingContext2D, g: Geo, seed: number) {
 }
 
 
-const heads = new WeakMap<HTMLImageElement, { x: number; y: number; w: number; h: number }>();
-/** Область головки цветка на вырезанном фото (верхняя непрозрачная часть). */
-function headRect(img: HTMLImageElement) {
+type Head = { x: number; y: number; w: number; h: number; profile: boolean };
+const heads = new WeakMap<HTMLImageElement, Head>();
+/** Область головки цветка на вырезанном фото, в пикселях фото. */
+function headRect(img: HTMLImageElement): Head {
   const cached = heads.get(img);
   if (cached) return cached;
-  const W = img.naturalWidth, H = img.naturalHeight;
-  let r = { x: 0, y: 0, w: W, h: H };
-  if (H / W > 1.3) {
-    try {
-      const k = Math.min(1, 300 / W);
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
-      const x = c.getContext("2d", { willReadFrequently: true })!;
-      x.drawImage(img, 0, 0, c.width, c.height);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
-      const op = (px: number, py: number) => d[(py * c.width + px) * 4 + 3] > 60;
-      let y0 = 0;
-      outer: for (; y0 < c.height; y0++) for (let px = 0; px < c.width; px++) if (op(px, y0)) break outer;
-      // идём вниз от верха, пока ширина не сузится до стебля — это конец головки
-      let minX = c.width, maxX = 0, maxW = 0, y1 = y0;
-      for (let py = y0; py < c.height; py++) {
-        let a0 = -1, a1 = -1;
-        for (let px = 0; px < c.width; px++) if (op(px, py)) { if (a0 < 0) a0 = px; a1 = px; }
-        const wRow = a0 < 0 ? 0 : a1 - a0 + 1;
-        if (py - y0 > 6 && wRow < maxW * 0.28) break;
-        if (wRow > maxW) maxW = wRow;
-        if (a0 >= 0) { minX = Math.min(minX, a0); maxX = Math.max(maxX, a1); }
-        y1 = py;
-      }
-      const hw = Math.max(4, maxX - minX + 1);
-      const side = Math.min(c.height - y0, Math.max(y1 - y0 + 1, Math.round(hw * 0.9)) + Math.round(hw * 0.12));
-      r = { x: minX / k, y: y0 / k, w: hw / k, h: side / k };
-    } catch { /* холст «испачкан» — используем фото целиком */ }
-  }
+  let r: Head = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight, profile: false };
+  const a = readAlpha(img);
+  const f = a && flowerHead(a.alpha, a.w, a.h);
+  if (a && f) r = { x: f.x / a.k, y: f.y / a.k, w: f.w / a.k, h: f.h / a.k, profile: f.profile };
   heads.set(img, r);
   return r;
 }
@@ -392,25 +354,8 @@ function ribbonBow(ctx: CanvasRenderingContext2D, x: number, y: number, rb: NonN
   ctx.restore();
 }
 
-export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput) {
-  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-  if (input.background) {
-    ctx.fillStyle = input.background;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  }
-  // мягкая тень на «столе»
-  ctx.save();
-  ctx.translate(CANVAS_W / 2, 690);
-  ctx.scale(1, 0.12);
-  const floor = ctx.createRadialGradient(0, 0, 0, 0, 0, 200);
-  floor.addColorStop(0, "rgba(40,20,40,0.22)");
-  floor.addColorStop(1, "rgba(40,20,40,0)");
-  ctx.fillStyle = floor;
-  ctx.beginPath();
-  ctx.arc(0, 0, 200, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
+/** Рисует букет на холсте CANVAS_W × CANVAS_H. Фон, тень и подписи — в scene-render.ts. */
+export function renderBouquet(ctx: CanvasRenderingContext2D, input: BouquetInput) {
   const list: { f: RenderFlower; seed: number }[] = [];
   input.flowers.forEach((f, fi) => {
     for (let i = 0; i < f.count; i++) list.push({ f, seed: fi * 997 + i * 31 + 1 });
@@ -422,32 +367,43 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput)
     [list[i], list[j]] = [list[j], list[i]];
   }
   const drawn = list.slice(0, MAX_DRAWN);
+  if (!drawn.length) return;
   const g = geometry(drawn.length);
 
-  const wrapper = drawn.length ? input.wrapper : null;
+  const wrapper = input.wrapper;
   if (wrapper) backLayer(ctx, g, wrapper, input.doubleLayer);
 
   // нижняя часть стеблей под обёрткой (видна у прозрачной и без обёртки)
-  if (drawn.length) {
   ctx.save();
   ctx.strokeStyle = "#4b6b43";
   ctx.lineCap = "round";
-  for (let i = 0; i < Math.min(14, Math.max(4, drawn.length)); i++) {
+  const stems = Math.min(14, Math.max(3, drawn.length));
+  for (let i = 0; i < stems; i++) {
     ctx.lineWidth = 4;
     ctx.beginPath();
-    const off = (i - 6) * 2.2;
+    const off = (i - (stems - 1) / 2) * 2.2;
     ctx.moveTo(g.cx + off * 1.4, g.bindY - 30);
     ctx.lineTo(g.cx + off * 0.9, 680 + (i % 3) * 4);
     ctx.stroke();
   }
   ctx.restore();
-  }
 
-  if (drawn.length) greenery(ctx, g, drawn.length);
+  greenery(ctx, g, drawn.length);
 
+  // в букете из 2–5 цветов головка не шире, чем помещается в бумагу
+  const cap = drawn.length > 1 ? Math.min(170, g.rx * 1.2) : 170;
+  const baseSize = Math.max(64, Math.min(cap, (g.rx * 2.9) / Math.sqrt(drawn.length)));
   const heads = headPositions(drawn.length, g, 42);
+  if (wrapper) {
+    // крайние цветы не должны свисать мимо бумаги: чем дальше от середины, тем выше их нижний предел
+    const edge = g.cy + g.ry * 0.62;
+    for (const h of heads) {
+      const side = Math.min(1, Math.abs(h.x - g.cx) / g.rx);
+      h.y = Math.min(h.y, edge + baseSize * (0.3 - 0.75 * side));
+      h.depth = h.y;
+    }
+  }
   const order = heads.map((h, i) => ({ h, i })).sort((a, b) => a.h.depth - b.h.depth);
-  const baseSize = Math.max(64, Math.min(170, (g.rx * 2.9) / Math.sqrt(Math.max(1, drawn.length))));
 
   for (const { h, i } of order) {
     const { f, seed } = drawn[i];
@@ -459,13 +415,16 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput)
     ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 4;
     ctx.filter = `brightness(${dim.toFixed(3)})`;
-    if (f.img && f.img.complete && f.img.naturalWidth) {
+    if (ready(f.img)) {
       // из фото со стеблем берём только головку, стебель дорисовываем
       const r = headRect(f.img);
       stem(ctx, h.x, h.y, g);
-      const w = size * 1.2, hh = (w * r.h) / r.w;
+      // одинаковая площадь головки у широких и вытянутых цветов
+      const w = size * 1.2 * Math.sqrt(r.w / r.h), hh = (w * r.h) / r.w;
+      const tilt = rng(seed + 3)() - 0.5;
       ctx.translate(h.x, h.y);
-      ctx.rotate((rng(seed + 3)() - 0.5) * 0.5);
+      // снятые сбоку смотрят туда же, куда растёт стебель; снятые сверху можно повернуть свободно
+      ctx.rotate(r.profile ? Math.atan2(h.x - g.cx, g.bindY - h.y) + tilt * 0.16 : tilt * 0.5);
       ctx.drawImage(f.img, r.x, r.y, r.w, r.h, -w / 2, -hh / 2, w, hh);
     } else {
       stem(ctx, h.x, h.y, g);
@@ -475,69 +434,5 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: RenderInput)
   }
 
   if (wrapper) frontLayer(ctx, g, wrapper);
-  if (input.ribbon && drawn.length) ribbonBow(ctx, g.cx, g.bindY - 6, input.ribbon);
-
-  if (!drawn.length) {
-    ctx.fillStyle = input.text?.color ?? "#76574f";
-    ctx.font = "600 20px 'Nunito Variable', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(input.text?.empty ?? "Добавьте цветы — букет появится здесь", CANVAS_W / 2, 230);
-  }
-  if (list.length > MAX_DRAWN) {
-    ctx.fillStyle = "rgba(58,30,27,0.72)";
-    ctx.font = "600 15px 'Nunito Variable', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(input.text?.tooMany(MAX_DRAWN, list.length) ?? `На картинке ${MAX_DRAWN} из ${list.length} цветов`, CANVAS_W / 2, 712);
-  }
-}
-
-const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
-export function loadImage(url: string): Promise<HTMLImageElement | null> {
-  let p = imgCache.get(url);
-  if (!p) {
-    p = new Promise((res) => {
-      const im = new Image();
-      im.decoding = "async";
-      im.onload = () => res(im);
-      im.onerror = () => res(null);
-      im.src = url;
-    });
-    imgCache.set(url, p);
-  }
-  return p;
-}
-
-
-/** Рендер состава вне экрана — для превью в корзине и заказе. */
-export async function snapshotComposition(c: Composition, items: CatalogItem[], width = 360): Promise<string> {
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const img = async (i?: CatalogItem) => (i?.photo?.url ? loadImage(i.photo.url) : null);
-  const w = c.wrapperId ? byId.get(c.wrapperId) : undefined;
-  const r = c.ribbonId ? byId.get(c.ribbonId) : undefined;
-  const flowers = await Promise.all(
-    Object.entries(c.flowers).filter(([id, n]) => n > 0 && byId.has(id)).map(async ([id, count]) => {
-      const it = byId.get(id)!;
-      return { id, color: it.color, count, img: await img(it) };
-    }),
-  );
-  const big = document.createElement("canvas");
-  big.width = CANVAS_W; big.height = CANVAS_H;
-  const ctx = big.getContext("2d")!;
-  renderBouquet(ctx, {
-    flowers,
-    wrapper: w ? { color: w.color, transparent: w.isStandard, img: w.isStandard ? null : await img(w) } : null,
-    ribbon: r ? { color: r.color, img: await img(r) } : null,
-    doubleLayer: c.doubleLayer,
-  });
-  return toPreview(big, width);
-}
-
-export function toPreview(src: HTMLCanvasElement, width = 360) {
-  const out = document.createElement("canvas");
-  out.width = width; out.height = Math.round((width * CANVAS_H) / CANVAS_W);
-  const x = out.getContext("2d")!;
-  x.fillStyle = "#ffffff";
-  x.fillRect(0, 0, out.width, out.height);
-  x.drawImage(src, 0, 0, out.width, out.height);
-  return out.toDataURL("image/webp", 0.82);
+  if (input.ribbon) ribbonBow(ctx, g.cx, g.bindY - 6, input.ribbon);
 }

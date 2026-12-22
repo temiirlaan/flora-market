@@ -4,8 +4,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { bouquets, items, orders, postcards, shops } from "@/db/schema";
+import { bouquets, itemKindEnum, items, orders, postcards, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
+import { cakeStands, fitsCatalog, isEmpty, usedItems } from "@/lib/composition";
+import { cakeSchema, extrasSchema } from "@/lib/composition-schema";
+import { cleanOptions } from "@/lib/item-options";
+import type { Composition } from "@/lib/types";
 import { fetchUpdates, findConnect, sendTelegram, telegramConfig } from "@/lib/telegram";
 
 export type ActionResult = { error?: string; ok?: string } | undefined;
@@ -32,7 +36,7 @@ function fail(e: unknown): ActionResult {
   return { error: e instanceof Error ? e.message : "Не получилось сохранить" };
 }
 
-/* ---------- Товары: цветы, обёртки, ленты ---------- */
+/* ---------- Товары: цветы, упаковка, части торта, аксессуары ---------- */
 
 const itemSchema = z.object({
   name: z.string().trim().min(2, "Название — минимум 2 символа").max(60),
@@ -47,13 +51,17 @@ export async function saveItem(_: ActionResult, fd: FormData): Promise<ActionRes
     await assertShopAccess(shopId);
     const data = itemSchema.parse({ name: fd.get("name"), price: fd.get("price"), color: fd.get("color"), isActive: fd.get("isActive") });
     const id = String(fd.get("id") ?? "");
+    const optionsOf = (kind: typeof items.$inferSelect.kind) =>
+      cleanOptions(kind, { shape: fd.get("opt:shape"), finish: fd.get("opt:finish"), size: fd.get("opt:size"), text: fd.get("opt:text") });
     if (id) {
-      const r = await db.update(items).set(data).where(and(eq(items.id, id), eq(items.shopId, shopId))).returning({ id: items.id });
+      const cur = await db.query.items.findFirst({ where: and(eq(items.id, id), eq(items.shopId, shopId)) });
+      if (!cur) return { error: "Позиция не найдена" };
+      const r = await db.update(items).set({ ...data, options: optionsOf(cur.kind) }).where(and(eq(items.id, id), eq(items.shopId, shopId))).returning({ id: items.id });
       if (!r.length) return { error: "Позиция не найдена" };
       return done();
     }
-    const kind = z.enum(["flower", "wrapper", "ribbon"]).parse(fd.get("kind"));
-    await db.insert(items).values({ ...data, shopId, kind, sort: 100 });
+    const kind = z.enum(itemKindEnum.enumValues).parse(fd.get("kind"));
+    await db.insert(items).values({ ...data, options: optionsOf(kind), shopId, kind, sort: 100 });
     return done("Добавлено");
   } catch (e) { return fail(e); }
 }
@@ -65,19 +73,19 @@ export async function deleteItem(shopId: string, id: string): Promise<ActionResu
     if (!it) return { error: "Позиция не найдена" };
     if (it.isStandard) return { error: "Стандартную позицию можно только скрыть" };
     const used = (await db.select({ c: bouquets.composition }).from(bouquets).where(eq(bouquets.shopId, shopId)))
-      .some(({ c }) => c.flowers[id] || c.wrapperId === id || c.ribbonId === id);
-    if (used) return { error: "Позиция есть в готовом букете. Уберите её из букета или просто скройте" };
+      .some(({ c }) => usedItems(c).some((u) => u.id === id));
+    if (used) return { error: "Позиция есть в готовом букете или торте. Уберите её оттуда или просто скройте" };
     await db.delete(items).where(eq(items.id, id));
     return done("Удалено");
   } catch (e) { return fail(e); }
 }
 
-/* ---------- Готовые букеты ---------- */
+/* ---------- Готовые букеты и торты ---------- */
 
 const bouquetSchema = z.object({
   name: z.string().trim().min(2, "Название — минимум 2 символа").max(60),
   description: z.string().trim().max(240),
-  price: money.refine((n) => n > 0, "Укажите цену букета"),
+  price: money.refine((n) => n > 0, "Укажите цену"),
   isActive: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
 });
 
@@ -95,20 +103,27 @@ export async function saveBouquet(_: ActionResult, fd: FormData): Promise<Action
       const n = Math.floor(Number(v));
       if (ids.get(id) === "flower" && n > 0) flowers[id] = Math.min(101, n);
     }
-    if (!Object.keys(flowers).length) return { error: "Добавьте в состав хотя бы один цветок" };
     const wrapperId = String(fd.get("wrapperId") || "") || null;
     const ribbonId = String(fd.get("ribbonId") || "") || null;
-    if (wrapperId && ids.get(wrapperId) !== "wrapper") return { error: "Обёртка не найдена" };
-    if (ribbonId && ids.get(ribbonId) !== "ribbon") return { error: "Лента не найдена" };
-    const composition = { flowers, wrapperId, ribbonId, doubleLayer: !!wrapperId && fd.get("doubleLayer") === "on" };
+    const json = (k: string): unknown => { try { return JSON.parse(String(fd.get(k) || "null")); } catch { return null; } };
+    const cake = cakeSchema.nullable().parse(json("cake"));
+    const extras = Object.fromEntries(Object.entries(extrasSchema.nullable().parse(json("extras")) ?? {}).filter(([, n]) => n > 0));
+    const composition: Composition = {
+      flowers, wrapperId, ribbonId, doubleLayer: !!wrapperId && fd.get("doubleLayer") === "on",
+      ...(cake?.tiers.length ? { cake } : {}),
+      ...(Object.keys(extras).length ? { extras } : {}),
+    };
+    if (isEmpty(composition)) return { error: "Добавьте в состав хотя бы один цветок или ярус торта" };
+    if (!fitsCatalog(composition, shopItems)) return { error: "Одной из позиций состава больше нет в каталоге. Обновите страницу" };
+    if (composition.cake && !cakeStands(composition.cake, shopItems)) return { error: "Верхний ярус больше нижнего. Поменяйте их местами" };
     const id = String(fd.get("id") ?? "");
     if (id) {
       const r = await db.update(bouquets).set({ ...base, composition }).where(and(eq(bouquets.id, id), eq(bouquets.shopId, shopId))).returning({ id: bouquets.id });
-      if (!r.length) return { error: "Букет не найден" };
+      if (!r.length) return { error: "Не нашли эту позицию. Обновите страницу" };
       return done();
     }
     await db.insert(bouquets).values({ ...base, composition, shopId, sort: 100 });
-    return done("Букет добавлен");
+    return done("Добавлено на витрину");
   } catch (e) { return fail(e); }
 }
 

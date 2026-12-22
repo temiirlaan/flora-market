@@ -6,7 +6,7 @@ import { Rating, ShopLogo } from "./ui";
 import { FavButton } from "./FavButton";
 import type { PhotoView } from "@/lib/types";
 
-type S = { slug: string; name: string; accent: string; logo: PhotoView; description: string; address: string; rating: number; reviews: number; bouquets: number };
+type S = { slug: string; category: string; name: string; accent: string; logo: PhotoView; description: string; address: string; rating: number; reviews: number; bouquets: number };
 
 export function ShopCard({ s }: { s: S }) {
   const lang = useLang();
@@ -24,7 +24,7 @@ export function ShopCard({ s }: { s: S }) {
       <p className="line-clamp-2 text-[14px] text-muted">{s.description}</p>
       <div className="mt-auto flex items-center justify-between text-sm">
         <span className="truncate text-muted">{s.address.replace(/^Алматы,\s*/, "")}</span>
-        <span className="flex-none font-semibold">{t.bouquets(s.bouquets)}</span>
+        <span className="flex-none font-semibold">{(s.category === "cakes" ? t.cakes : t.bouquets)(s.bouquets)}</span>
       </div>
     </Link>
   );

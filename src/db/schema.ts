@@ -1,11 +1,19 @@
 import {
   pgTable, pgEnum, uuid, text, integer, boolean, timestamp, jsonb, serial, uniqueIndex, index, date,
 } from "drizzle-orm/pg-core";
+import type { Composition, ItemOptions } from "@/lib/types";
+export type { Composition };
 
 export const roleEnum = pgEnum("role", ["admin", "shop", "customer"]);
 export const categoryEnum = pgEnum("category", ["flowers", "cakes", "bakery", "other"]);
 export const shopStatusEnum = pgEnum("shop_status", ["pending", "active", "hidden"]);
-export const itemKindEnum = pgEnum("item_kind", ["flower", "wrapper", "ribbon"]);
+export const itemKindEnum = pgEnum("item_kind", [
+  "flower", "wrapper", "ribbon",
+  // торт: ярус, начинка, покрытие, украшение, упаковка
+  "cake_tier", "cake_filling", "cake_coating", "cake_decor", "cake_box",
+  // аксессуары
+  "toy", "balloon",
+]);
 export const photoStatusEnum = pgEnum("photo_status", ["processing", "ready", "failed"]);
 export const moderationEnum = pgEnum("moderation", ["pending", "approved", "rejected"]);
 export const paymentMethodEnum = pgEnum("payment_method", ["cash", "card", "apple_pay", "google_pay"]);
@@ -79,13 +87,13 @@ export const items = pgTable("items", {
   price: integer("price").notNull(),
   color: text("color").notNull().default("#cccccc"),
   photoId: uuid("photo_id").references(() => photos.id, { onDelete: "set null" }),
+  // Форма, размер, материал, надпись — смысл зависит от kind, см. ItemOptions
+  options: jsonb("options").$type<ItemOptions>().notNull().default({}),
   isStandard: boolean("is_standard").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
 }, (t) => [index("items_shop_idx").on(t.shopId)]);
 
-import type { Composition } from "@/lib/types";
-export type { Composition };
 
 export const bouquets = pgTable("bouquets", {
   id: uuid("id").primaryKey().defaultRandom(),

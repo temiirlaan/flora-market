@@ -74,7 +74,7 @@ export async function shopCatalog(shopId: string, owner = false) {
   ]);
   const ph = await photosByIds([...itemRows.map((i) => i.photoId), ...bqRows.map((b) => b.photoId)]);
   const catalog: (CatalogItem & { isActive: boolean; sort: number; photoId: string | null })[] = itemRows.map((i) => ({
-    id: i.id, kind: i.kind, name: i.name, price: i.price, color: i.color, isStandard: i.isStandard,
+    id: i.id, kind: i.kind, name: i.name, price: i.price, color: i.color, options: i.options, isStandard: i.isStandard,
     isActive: i.isActive, sort: i.sort, photoId: i.photoId,
     photo: photoView(i.photoId ? ph.get(i.photoId) : null, owner),
   }));

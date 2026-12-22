@@ -174,6 +174,60 @@ test.describe.serial("Покупатель → магазин → отзыв", (
   });
 });
 
+test.describe.serial("Кондитерская", () => {
+  let no = "";
+
+  test("покупатель собирает торт из ярусов с аксессуарами и открыткой", async ({ page }) => {
+    await login(page, "client@flora.kz", "Client12345");
+    await page.goto("/c/cakes");
+    await page.getByRole("link", { name: /Сладкий дом/ }).click();
+    await page.getByRole("link", { name: "Собрать свой торт" }).click();
+    await page.waitForURL(/\/build/);
+    const price = async () => Number((await page.locator(".fixed").getByText(/^[\d\s]+₸$/).textContent())!.replace(/\D/g, ""));
+    const one = await price();
+    await page.getByRole("button", { name: "+ Добавить ярус" }).click();
+    await expect(page.getByRole("listitem", { name: "Ярус 1" })).toBeVisible();
+    const two = await price();
+    expect(two).toBeGreaterThan(one);
+    await page.getByLabel("Начинка").first().selectOption({ index: 2 });
+    await page.getByRole("button", { name: /Свежие ягоды/ }).click();
+    await page.getByLabel("Надпись на торте").fill(`Ура ${run}`);
+    await page.getByRole("button", { name: /Белая с окном/ }).click();
+    await page.getByRole("group", { name: "Количество: Мишка с бантом" }).getByRole("button", { name: "Добавить один" }).click();
+    await page.getByRole("group", { name: "Количество: Шар хром, золото" }).getByRole("textbox").fill("3");
+    await page.getByRole("button", { name: /С сердцем/ }).click();
+    const total = await price();
+    await page.getByRole("button", { name: "В корзину" }).click();
+    await page.waitForURL(/\/cart/);
+    await expect(page.getByText("Свой торт")).toBeVisible();
+    await expect(page.getByText("Шар хром, золото × 3")).toBeVisible();
+
+    await page.goto("/checkout");
+    await expect(page.locator("aside").getByText("Открытка: С сердцем")).toBeVisible();
+    await page.getByLabel("Адрес доставки").fill("Алматы, ул. Тортовая, 5");
+    await page.getByRole("button", { name: "Подтвердить заказ" }).click();
+    await page.waitForURL(/\/account\?placed=1/);
+    const card = page.locator("article").first();
+    no = (await card.getByRole("heading", { name: /Заказ №\d+/ }).textContent())!.match(/\d+/)![0];
+    // сервер насчитал за торт столько же, сколько показал конструктор
+    expect((await card.textContent())!.replace(/\s/g, "")).toContain(`${total}₸`);
+  });
+
+  test("кондитерская видит ярусы, надпись и аксессуары, товары видны в каталоге", async ({ page }) => {
+    await login(page, "sladkiy@flora.kz", "Shop12345");
+    await page.waitForURL("/panel");
+    const order = page.locator("article").filter({ has: page.getByRole("heading", { name: `№${no}`, exact: true }) });
+    await expect(order.getByText(/Ярус 1 \(нижний\)/)).toBeVisible();
+    await expect(order.getByText(/Ярус 2/)).toBeVisible();
+    await expect(order.getByText(`Надпись: «Ура ${run}»`)).toBeVisible();
+    await expect(order.getByText("Упаковка торта: Белая с окном")).toBeVisible();
+    await expect(order.getByText("Мишка с бантом × 1")).toBeVisible();
+    await expect(order.getByAltText("Макет: Свой торт")).toBeVisible();
+    await page.goto("/panel/catalog");
+    await expect(page.locator('input[value="Шар хром, золото"]')).toBeVisible();
+  });
+});
+
 test.describe.serial("Админ и новый магазин", () => {
   const owner = { email: `owner-${run}@test.kz`, password: "Owner12345" };
   const shopName = `Тест ${run}`;

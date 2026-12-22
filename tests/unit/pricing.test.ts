@@ -21,3 +21,28 @@ describe("цена букета", () => {
     expect(sameComposition(a, { ...b, doubleLayer: true })).toBe(false);
   });
 });
+
+describe("торт и аксессуары", () => {
+  const goods = [
+    ...items, { id: "t24", price: 9000 }, { id: "t16", price: 5000 }, { id: "velvet", price: 1200 },
+    { id: "cream", price: 800 }, { id: "berries", price: 1500 }, { id: "box", price: 900 }, { id: "bear", price: 4500 },
+  ];
+  const empty = { flowers: {}, wrapperId: null, ribbonId: null, doubleLayer: false };
+  const cake = {
+    tiers: [{ tierId: "t24", fillingId: "velvet", coatingId: "cream" }, { tierId: "t16", fillingId: "velvet", coatingId: null }],
+    decorIds: ["berries"], boxId: "box", inscription: "Маме",
+  };
+
+  it("складывает ярусы с начинкой и покрытием, украшения, упаковку и аксессуары", () => {
+    expect(compositionPrice({ ...empty, cake, extras: { bear: 2 } }, goods, 400)).toBe(9000 + 1200 + 800 + 5000 + 1200 + 1500 + 900 + 9000);
+  });
+  it("украшения и упаковка без ярусов ничего не стоят, чужие и дробные аксессуары не считаются", () => {
+    expect(compositionPrice({ ...empty, cake: { ...cake, tiers: [] }, extras: { ghost: 3, bear: 0.5 } }, goods, 400)).toBe(0);
+  });
+  it("отличает торты по начинке и надписи, но не по порядку украшений", () => {
+    const a = { ...empty, cake: { ...cake, decorIds: ["berries", "x"] } };
+    expect(sameComposition(a, { ...empty, cake: { ...cake, decorIds: ["x", "berries"] }, extras: {} })).toBe(true);
+    expect(sameComposition(a, { ...a, cake: { ...a.cake, inscription: "Папе" } })).toBe(false);
+    expect(sameComposition(a, { ...a, extras: { bear: 1 } })).toBe(false);
+  });
+});
