@@ -350,7 +350,7 @@ const ru2 = {
     note: "После заявки магазин проверит администратор. До одобрения вы можете заполнить каталог.", form: "Заявка магазина",
   },
   builder: {
-    title: "Конструктор букета", crumb: "Конструктор", edit: (n: string) => `Изменить «${n}»`, own: "Соберите свой букет",
+    title: "Конструктор букета", titleCake: "Конструктор торта", crumb: "Конструктор", edit: (n: string) => `Изменить «${n}»`, own: "Соберите свой букет",
     max: (n: number) => `В одном букете — до ${n} цветов`, addOne: "Добавьте хотя бы один цветок",
     changed: (n: string) => `${n}, изменённый`, ownName: "Свой букет",
     hint: "Картинка показывает состав и цвета. Магазин соберёт букет из настоящих цветов по этому макету.",
@@ -435,7 +435,7 @@ const kk2: typeof ru2 = {
     note: "Өтінімнен кейін дүкенді әкімші тексереді. Мақұлданғанға дейін каталогты толтыруға болады.", form: "Дүкен өтінімі",
   },
   builder: {
-    title: "Гүл шоғы конструкторы", crumb: "Конструктор", edit: (n) => `«${n}» өзгерту`, own: "Өз гүл шоғыңызды жинаңыз",
+    title: "Гүл шоғы конструкторы", titleCake: "Торт конструкторы", crumb: "Конструктор", edit: (n) => `«${n}» өзгерту`, own: "Өз гүл шоғыңызды жинаңыз",
     max: (n) => `Бір гүл шоғында ${n} гүлге дейін`, addOne: "Кемінде бір гүл қосыңыз",
     changed: (n) => `${n}, өзгертілген`, ownName: "Өз гүл шоғым",
     hint: "Сурет құрамы мен түстерін көрсетеді. Дүкен гүл шоғын осы макет бойынша нағыз гүлдерден жинайды.",
@@ -520,7 +520,7 @@ const en2: typeof ru2 = {
     note: "After you apply, an administrator reviews the shop. You can fill in your catalog before approval.", form: "Shop application",
   },
   builder: {
-    title: "Bouquet builder", crumb: "Builder", edit: (n) => `Edit “${n}”`, own: "Build your own bouquet",
+    title: "Bouquet builder", titleCake: "Cake builder", crumb: "Builder", edit: (n) => `Edit “${n}”`, own: "Build your own bouquet",
     max: (n) => `Up to ${n} flowers per bouquet`, addOne: "Add at least one flower",
     changed: (n) => `${n}, customised`, ownName: "My bouquet",
     hint: "The picture shows composition and colours. The shop will make the bouquet from real flowers following this layout.",
