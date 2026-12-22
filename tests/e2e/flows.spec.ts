@@ -354,3 +354,17 @@ test("нельзя выбрать прошедшее время доставки
   await expect(time).toHaveValue("12:00–15:00");
   await expect(page.getByLabel("Адрес доставки")).toHaveValue("Алматы, ул. Тестовая, 5");
 });
+
+test("оформление с открытками помещается на экране телефона", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "client@flora.kz", "Client12345");
+  await page.goto("/s/orange");
+  await page.getByRole("button", { name: /Нежность/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в корзину" }).click();
+  await expect(page.getByRole("link", { name: /Корзина, 1/ })).toBeVisible();
+  await page.goto("/checkout");
+  const row = page.getByTestId("postcards");
+  await expect(row).toBeVisible();
+  expect(await row.getByRole("button").count()).toBeGreaterThan(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
