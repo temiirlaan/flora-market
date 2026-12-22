@@ -3,7 +3,8 @@
   Шары — сзади и сверху, игрушки — спереди, главное (букет или торт) уменьшается, чтобы всем хватило места.
 */
 import { CANVAS_H, CANVAS_W, MAX_DRAWN, renderBouquet, type BouquetInput } from "./bouquet-render";
-import { boxIcon, decorPiece, renderCake, type CakeInput } from "./cake-render";
+import { boxIcon, cakeSprites, coatingIcon, decorIcon, iconSprites, renderCake, type CakeInput } from "./cake-render";
+import { type Sprites, spriteUrl } from "./cake-sprites";
 import { type Ctx, shade } from "./draw";
 import { balloonSpots, balloonStrings, drawBalloon, drawToy, type RenderBalloon, type RenderToy } from "./gift-render";
 import type { CatalogItem, Composition } from "./types";
@@ -46,17 +47,18 @@ export function sceneInput(c: Composition, items: CatalogItem[], image: GetImage
     const it = get(id);
     return it && n > 0 ? Array.from({ length: n }, () => it) : [];
   });
+  const cake = tiers.length ? {
+    tiers, cut, inscription: c.cake!.inscription,
+    decor: c.cake!.decorIds.flatMap((id) => { const it = get(id); return it ? [{ shape: it.options.shape ?? "berries", color: it.color, img: img(it) }] : []; }),
+    box: box ? { shape: box.options.shape ?? "window", color: box.color } : null,
+  } : null;
   return {
     bouquet: flowers.length ? {
       flowers, doubleLayer: c.doubleLayer,
       wrapper: w ? { color: w.color, transparent: w.isStandard, img: w.isStandard ? null : img(w) } : null,
       ribbon: r ? { color: r.color, img: img(r) } : null,
     } : null,
-    cake: tiers.length ? {
-      tiers, cut, inscription: c.cake!.inscription,
-      decor: c.cake!.decorIds.flatMap((id) => { const it = get(id); return it ? [{ shape: it.options.shape ?? "berries", color: it.color, img: img(it) }] : []; }),
-      box: box ? { shape: box.options.shape ?? "window", color: box.color } : null,
-    } : null,
+    cake: cake && { ...cake, sprites: Object.fromEntries(cakeSprites(cake).map((n) => [n, image(spriteUrl(n))])) },
     balloons: extras.filter((i) => i.kind === "balloon").map((i) => ({ shape: i.options.shape ?? "round", finish: i.options.finish ?? "matte", color: i.color, text: i.options.text, img: img(i) })),
     toys: extras.filter((i) => i.kind === "toy").map((i) => ({ color: i.color, img: img(i) })),
   };
@@ -134,19 +136,32 @@ export function renderScene(ctx: Ctx, s: SceneInput) {
   if (stems > MAX_DRAWN) label(ctx, s.text?.tooMany(MAX_DRAWN, stems) ?? `На картинке ${MAX_DRAWN} из ${stems} цветов`, CANVAS_W / 2, 712, 15, muted);
 }
 
+type IconItem = Pick<CatalogItem, "kind" | "color" | "options">;
+
+/** Торт для значка яруса: один корж со светлым кремом. */
+const iconCake = (it: IconItem) => ({
+  cut: true, decor: [], box: null, inscription: "",
+  tiers: [{ size: 18, shape: it.options.shape ?? "round", sponge: it.color, filling: "#fff6e8", coating: { color: "#fff6ee", finish: "smooth" } }],
+});
+
+/** Загружает детали, из которых рисуется значок товара. */
+export async function loadIconSprites(it: IconItem): Promise<Sprites> {
+  const names = it.kind === "cake_tier" ? cakeSprites(iconCake(it))
+    : it.kind === "cake_decor" || it.kind === "cake_coating" ? iconSprites(it.kind, it.options.shape ?? "berries", it.options.finish ?? "smooth") : [];
+  return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadImage(spriteUrl(n))] as const)));
+}
+
 /** Значок товара без фото для списков: рисуется так же, как в конструкторе. */
-export function renderItemIcon(ctx: Ctx, it: Pick<CatalogItem, "kind" | "color" | "options">, size: number) {
+export function renderItemIcon(ctx: Ctx, it: IconItem, size: number, sprites: Sprites) {
   ctx.clearRect(0, 0, size, size);
   const o = it.options;
   if (it.kind === "balloon") return drawBalloon(ctx, { shape: o.shape ?? "round", finish: o.finish ?? "matte", color: it.color, text: o.text }, size / 2, size * 0.47, size * 0.37, 5);
   if (it.kind === "toy") return drawToy(ctx, { color: it.color }, size / 2, size * 0.95, size * 0.88);
   if (it.kind === "cake_box") return boxIcon(ctx, { shape: o.shape ?? "window", color: it.color }, size);
-  if (it.kind === "cake_decor") return decorPiece(ctx, { shape: o.shape ?? "berries", color: it.color }, size / 2, size * (o.shape === "candles" ? 0.94 : 0.82), size * (o.shape === "candles" ? 0.34 : 0.6), 3);
-  if (it.kind === "cake_tier") {
-    const cake = { cut: true, decor: [], box: null, inscription: "", tiers: [{ size: 20, shape: o.shape ?? "round", sponge: it.color, filling: "#fff6e8", coating: { color: "#fff6ee", finish: "smooth" } }] };
-    return renderCake(ctx, cake, { cx: size / 2, floor: size * 0.93, maxW: size * 0.95, maxH: size * 0.85 });
-  }
-  // начинка, покрытие, цветок без фото — цветной кружок
+  if (it.kind === "cake_decor") return decorIcon(ctx, sprites, { shape: o.shape ?? "berries", color: it.color }, size);
+  if (it.kind === "cake_coating") return coatingIcon(ctx, sprites, it.color, o.finish ?? "smooth", size);
+  if (it.kind === "cake_tier") return renderCake(ctx, { ...iconCake(it), sprites }, { cx: size / 2, floor: size * 0.95, maxW: size * 0.98, maxH: size * 0.9 });
+  // начинка, цветок без фото — цветной кружок
   const g = ctx.createRadialGradient(size * 0.38, size * 0.36, 1, size / 2, size / 2, size * 0.34);
   g.addColorStop(0, shade(it.color, 0.45)); g.addColorStop(1, shade(it.color, -0.06));
   ctx.fillStyle = g;
@@ -171,17 +186,17 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 /** Рендер состава вне экрана — для превью в корзине и заказе. */
-export async function snapshotComposition(c: Composition, items: CatalogItem[], width = 360): Promise<string> {
+export async function snapshotComposition(c: Composition, items: CatalogItem[], cut = true): Promise<string> {
   const urls = new Set<string>();
-  sceneInput(c, items, (u) => { urls.add(u); return null; });
+  sceneInput(c, items, (u) => { urls.add(u); return null; }, cut);
   const imgs = new Map(await Promise.all([...urls].map(async (u) => [u, await loadImage(u)] as const)));
   const big = document.createElement("canvas");
   big.width = CANVAS_W; big.height = CANVAS_H;
-  renderScene(big.getContext("2d")!, sceneInput(c, items, (u) => imgs.get(u) ?? null));
-  return toPreview(big, width);
+  renderScene(big.getContext("2d")!, sceneInput(c, items, (u) => imgs.get(u) ?? null, cut));
+  return toPreview(big);
 }
 
-export function toPreview(src: HTMLCanvasElement, width = 360) {
+function toPreview(src: HTMLCanvasElement, width = 360) {
   const out = document.createElement("canvas");
   out.width = width; out.height = Math.round((width * CANVAS_H) / CANVAS_W);
   const x = out.getContext("2d")!;

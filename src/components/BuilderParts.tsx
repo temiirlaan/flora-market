@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { extrasCount, MAX_DECOR, MAX_EXTRA_EACH, MAX_EXTRAS, MAX_INSCRIPTION, MAX_TIERS, sortTiers } from "@/lib/composition";
 import { money } from "@/lib/format";
 import { useDict } from "@/lib/i18n/client";
-import { renderItemIcon } from "@/lib/scene-render";
+import { loadIconSprites, renderItemIcon } from "@/lib/scene-render";
 import type { Cake, CakeTier, CatalogItem } from "@/lib/types";
 
 /** Картинка товара: фото магазина или рисунок, такой же, как в конструкторе. */
@@ -19,7 +19,9 @@ export function ItemThumb({ it, size = 56 }: { it: Pick<CatalogItem, "kind" | "c
     c.width = c.height = size * dpr;
     const ctx = c.getContext("2d")!;
     ctx.scale(dpr, dpr);
-    renderItemIcon(ctx, { kind, color, options }, size);
+    let alive = true;
+    loadIconSprites({ kind, color, options }).then((sprites) => { if (alive) renderItemIcon(ctx, { kind, color, options }, size, sprites); });
+    return () => { alive = false; };
   }, [kind, color, options, url, size]);
   const box = "flex-none rounded-xl bg-mist";
   // eslint-disable-next-line @next/next/no-img-element

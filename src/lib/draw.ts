@@ -21,6 +21,11 @@ export function shade(hex: string, k: number, a = 1) {
   return `rgba(${f(r)},${f(g)},${f(b)},${a})`;
 }
 
+/** То же, что shade, но результат — снова #rrggbb. */
+export function mix(hex: string, k: number) {
+  return "#" + hexToRgb(hex).map((v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, "0")).join("");
+}
+
 /** Светлый ли цвет — чтобы выбрать цвет надписи поверх него. */
 export function isLight(hex: string) {
   const [r, g, b] = hexToRgb(hex);

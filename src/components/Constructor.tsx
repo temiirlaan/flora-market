@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
-import { BouquetCanvas, type BouquetCanvasHandle } from "./BouquetCanvas";
+import { useMemo, useState } from "react";
+import { BouquetCanvas } from "./BouquetCanvas";
 import { CakeEditor, emptyCake, ExtrasPicker, ItemThumb, nextTier, PickCard, Stepper } from "./BuilderParts";
 import { cart } from "@/lib/cart";
 import { hasCake, hasFlowers, isEmpty, MAX_EXTRAS } from "@/lib/composition";
@@ -11,6 +11,7 @@ import { describe } from "@/lib/describe";
 import { money } from "@/lib/format";
 import { useDict } from "@/lib/i18n/client";
 import { compositionPrice, flowerCount, MAX_STEMS_PER_FLOWER, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
+import { snapshotComposition } from "@/lib/scene-render";
 import type { CatalogItem, Composition, PhotoView, ReadyBouquet } from "@/lib/types";
 
 type Props = {
@@ -22,7 +23,6 @@ type Props = {
 
 export function Constructor({ shop, items, postcards, from }: Props) {
   const router = useRouter();
-  const canvas = useRef<BouquetCanvasHandle>(null);
   const flowers = items.filter((i) => i.kind === "flower");
   const wrappers = items.filter((i) => i.kind === "wrapper");
   const ribbons = items.filter((i) => i.kind === "ribbon");
@@ -60,10 +60,10 @@ export function Constructor({ shop, items, postcards, from }: Props) {
     setC({ ...c, flowers: fl });
   }
 
-  function add() {
+  async function add() {
     if (empty) { setMsg(sellsCakes ? t.addAnything : t.addOne); return; }
     setBusy(true);
-    const preview = unchanged && from?.photo ? from.photo.url : canvas.current?.snapshot() ?? null;
+    const preview = unchanged && from?.photo ? from.photo.url : await snapshotComposition(c, items, cut).catch(() => null);
     cart.add({
       shopId: shop.id, shopSlug: shop.slug, shopName: shop.name,
       title: unchanged ? from!.name : from ? t.changed(from.name) : hasFlowers(c) ? t.ownName : hasCake(c) ? t.ownCakeName : t.ownSet,
@@ -77,7 +77,7 @@ export function Constructor({ shop, items, postcards, from }: Props) {
       <div className="sticky top-16 z-10 -mx-4 self-start bg-mist px-4 pb-2 pt-1 lg:top-20 lg:mx-0 lg:bg-transparent lg:p-0">
         <div>
           <div className="mx-auto max-w-[min(100%,30dvh)] overflow-hidden rounded-[24px] border border-line bg-stage lg:max-w-[min(100%,calc((100dvh-220px)*0.833))]">
-            <BouquetCanvas ref={canvas} composition={c} items={items} cut={cut} empty={sellsCakes ? t.canvasEmptyCake : undefined} />
+            <BouquetCanvas composition={c} items={items} cut={cut} empty={sellsCakes ? t.canvasEmptyCake : undefined} />
           </div>
         </div>
         {hasCake(c) && (

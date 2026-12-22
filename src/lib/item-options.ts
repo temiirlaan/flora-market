@@ -3,7 +3,8 @@ import type { ItemKind, ItemOptions } from "./types";
 /**
  * Что можно настроить у каждого вида товара. По этим спискам строится форма в кабинете,
  * проверяются данные на сервере и рисуется картинка в конструкторе.
- * Новая форма или материал: добавить строку сюда и рисунок в cake-render.ts или gift-render.ts.
+ * Новая форма или материал: добавить строку сюда и рисунок. Шары и коробки рисуются в gift-render.ts и cake-render.ts,
+ * ярусы и украшения торта рендерятся в 3D: scripts/cake-sprites.py.
  */
 type Choice = Record<string, string>;
 type Spec = { shape?: Choice; finish?: Choice; size?: { label: string; min: number; max: number; def: number }; text?: { label: string; max: number } };

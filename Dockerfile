@@ -13,6 +13,7 @@ ENV NODE_ENV=production PORT=3000 STORAGE_DIR=/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/.next ./.next
+COPY public ./public
 COPY next.config.ts tsconfig.json drizzle.config.ts ./
 COPY drizzle ./drizzle
 COPY scripts ./scripts
