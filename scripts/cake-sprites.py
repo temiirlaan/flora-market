@@ -1,5 +1,5 @@
 """
-Рендерит детали торта в 3D (Blender Cycles) для конструктора: public/cake/*.webp и src/lib/cake-sprites.json.
+Рендерит детали торта, коробки и шары в 3D (Blender Cycles) для конструктора: public/cake/*.webp и src/lib/cake-sprites.json.
 Для работы сайта не нужен: картинки уже лежат в проекте. Запускать, если добавляете форму, покрытие или украшение.
 
   pip install bpy OpenEXR numpy scipy pillow      # Blender как модуль Python
@@ -82,8 +82,10 @@ def crumb(p, seed, density=22.0):
 
 class Part:
     """Сетка m×n с долями цветов и свойствами поверхности."""
-    def __init__(self, P, second=0.0, third=0.0, alb=1.0, rough=0.5, spec=0.4, wrap=False, holdout=False):
-        self.P, self.wrap, self.holdout = np.asarray(P, float), wrap, holdout
+    def __init__(self, P, second=0.0, third=0.0, alb=1.0, rough=0.5, spec=0.4, wrap=False, holdout=False, film=False, ghost=False):
+        # film — прозрачная плёнка или стекло: видны только блики и края
+        # ghost — не видно, но отбрасывает тень
+        self.P, self.wrap, self.holdout, self.film, self.ghost = np.asarray(P, float), wrap, holdout, film, ghost
         full = lambda v: np.broadcast_to(np.asarray(v, float), self.P.shape[:2])
         self.second, self.third, self.alb, self.rough, self.spec = map(full, (second, third, alb, rough, spec))
 
@@ -385,6 +387,191 @@ def plate():
     gold = smooth(9.72, 9.76, r) * (np.arange(len(r)) < 112)
     return [Part(lathe(r, z, 400), second=gold[None], rough=0.12, spec=0.5)]
 
+# ---------- шары ----------
+# радиус шара — 10 единиц, середина в начале координат
+
+def outline(shape, a):
+    """Контур шара из фольги: расстояние от середины под углом a (0 — вправо, π/2 — вверх)."""
+    if shape == "star":
+        from scipy.ndimage import gaussian_filter1d
+        tip, dent, half = 12.0, 6.3, math.pi / 5
+        b = np.linspace(0, 2 * math.pi, 3600, endpoint=False)
+        t = np.abs((b - math.pi / 2 + half) % (2 * half) - half)      # от луча до впадины
+        x1, y1 = dent * math.cos(half), dent * math.sin(half)
+        r = tip * y1 / (np.cos(t) * y1 + np.sin(t) * (tip - x1))      # прямая сторона луча
+        r = gaussian_filter1d(r, 32, mode="wrap")
+        return np.interp(np.asarray(a) % (2 * math.pi), np.append(b, 2 * math.pi), np.append(r, r[0]))
+    from scipy.interpolate import interp1d
+    u = np.linspace(0, 2 * math.pi, 2000)
+    x = 16 * np.sin(u) ** 3; y = 13 * np.cos(u) - 5 * np.cos(2 * u) - 2 * np.cos(3 * u) - np.cos(4 * u)
+    x, y = x * 0.66, y * 0.66 + 0.9
+    ang = np.unwrap(np.arctan2(y, x)); rad = np.hypot(x, y)
+    o = np.argsort(ang % (2 * math.pi)); A = (ang % (2 * math.pi))[o]
+    f = interp1d(np.concatenate([A - 2 * math.pi, A, A + 2 * math.pi]), np.tile(rad[o], 3))
+    return f(np.asarray(a) % (2 * math.pi))
+
+def inflate(shape, n=420):
+    """Насколько надут шар в каждой точке контура: форма мембраны под давлением."""
+    from scipy.ndimage import gaussian_filter
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    from scipy.interpolate import RegularGridInterpolator
+    g = np.linspace(-12.5, 12.5, n); X, Y = np.meshgrid(g, g, indexing="ij")
+    inside = np.hypot(X, Y) < outline(shape, np.arctan2(Y, X))
+    idx = -np.ones(inside.shape, int); idx[inside] = np.arange(inside.sum()); m = inside.sum()
+    rows, cols, vals = [np.arange(m)], [np.arange(m)], [np.full(m, 4.0)]
+    I, J = np.nonzero(inside)
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        q = idx[I + di, J + dj]; ok = q >= 0
+        rows.append(np.arange(m)[ok]); cols.append(q[ok]); vals.append(np.full(ok.sum(), -1.0))
+    u = spsolve(coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols)))).tocsc(), np.full(m, (g[1] - g[0]) ** 2))
+    U = np.zeros(inside.shape); U[inside] = u
+    return RegularGridInterpolator((g, g), gaussian_filter(U, 1.0))
+
+def foil(shape, finish):
+    a = np.linspace(0, 2 * math.pi, 1100)[:, None]
+    q = np.concatenate([np.linspace(0, 0.8, 90), 1 - np.linspace(0.2, 0, 130)[1:] ** 1.5 / 0.2 ** 0.5])[None]
+    R = outline(shape, a); d = R * q
+    x, y = np.cos(a) * d, np.sin(a) * d
+    t = np.sqrt(np.maximum(inflate(shape)(np.stack([x, y], -1)), 0))
+    t = t / t.max() * (4.6 if shape == "star" else 5.4)
+    ex, ey = np.cos(a) * R, np.sin(a) * R
+    arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(ex[:, 0]), np.diff(ey[:, 0])))])[:, None]
+    arc = arc / arc[-1] * 2 * math.pi
+    away = R * (1 - q)                                     # расстояние до шва
+    ring = lambda f, seed: noise(np.stack(np.broadcast_arrays(np.cos(arc) * f, np.sin(arc) * f, away * 0.12), -1), seed)
+    folds = {"matte": 0.12, "confetti": 0.12}.get(finish, 1.0)   # складки фольги у шва
+    crease = -np.abs(ring(7, 5)) * 0.95 - np.abs(ring(15, 6)) * 0.45
+    t = t + folds * crease * np.exp(-((away / 2.6) ** 2)) * smooth(0, 0.35, away) * (0.6 + 0.4 * ring(3, 7))
+    seam = 0.05
+    front = np.stack([x, -np.maximum(t, 0) - seam, y], -1); back = np.stack([x, np.maximum(t, 0) + seam, y], -1)
+    # плоский кант шва
+    w = np.linspace(0, 0.42, 4)[None]
+    edge = np.stack([np.cos(a) * (R + w), 0 * a - seam * (1 - w / 0.45), np.sin(a) * (R + w)], -1)
+    return front, back, edge
+
+def balloon(shape, finish):
+    rough, spec = {"matte": (0.42, 0.3), "glossy": (0.12, 0.6), "chrome": (0.09, 1), "confetti": (0.1, 0.7)}[finish]
+    clear = finish == "confetti"
+    if shape == "round":
+        s = np.linspace(0, 1, 260)
+        th = s * math.pi
+        z = np.cos(th); rad = 10 * np.sin(th) ** 0.98 * (1 + 0.0 * z)
+        zz = np.where(z > 0, 10.6 * z, 10.6 * z - 2.2 * smooth(0.1, 1, -z) * (-z) ** 3)
+        rad = rad * (1 - 0.13 * smooth(0, 1, -z) ** 1.5)
+        skins = [lathe(rad, zz, 320)]
+        end = -12.7
+    else:
+        skins = list(foil(shape, finish)); end = -float(outline(shape, np.array([-math.pi / 2]))[0]) - 0.2
+    # хвостик: узелок у латекса, язычок у фольги
+    k = np.linspace(0, 1, 40)
+    knot = lathe(0.35 + 0.35 * np.exp(-(((k - 0.25) / 0.12) ** 2)) + 1.0 * smooth(0.5, 1, k), end + 0.25 - 1.7 * k, 60)
+    if shape != "round": knot = knot * np.array([1, 0.35, 1])
+    parts = [Part(p, rough=rough, spec=spec, film=clear) for p in skins] + [Part(knot, alb=0.85, rough=max(rough, 0.2), spec=spec)]
+    if clear:
+        rs = np.random.RandomState(4)
+        P = np.concatenate([p.reshape(-1, 3) for p in skins[:2]])
+        N = np.concatenate([normals(p).reshape(-1, 3) for p in skins[:2]])
+        w = np.maximum(0.15, 1 + P[:, 2] * -0.05)          # внизу конфетти больше
+        keep, tries = [], 0
+        for i in rs.choice(len(P), 6000, p=w / w.sum()):
+            if np.linalg.norm(N[i]) < 0.5 or np.hypot(P[i, 0], P[i, 2]) > 9.6 and shape == "round": continue
+            if all(np.linalg.norm(P[i] - P[j]) > 1.25 for j in keep): keep.append(i)
+            if len(keep) > 125: break
+        for m, i in enumerate(keep):
+            n = N[i] / np.linalg.norm(N[i]); u = np.cross(n, [0.3, 0.5, 0.8]); u /= np.linalg.norm(u); v = np.cross(n, u)
+            rr = 0.42 + 0.3 * rs.rand(); a = np.linspace(0, 2 * math.pi, 28)[:, None]; q = np.linspace(0, 1, 5)[None]
+            c = P[i] * 0.965
+            disc = c + (np.cos(a) * q * rr)[..., None] * u + (np.sin(a) * q * rr)[..., None] * v + (0.04 * q**2 * np.cos(2 * a))[..., None] * n
+            parts.append(Part(disc, second=float(m % 3 > 0), third=float(m % 3 == 0), alb=0.8 + 0.35 * rs.rand(), rough=0.35, spec=0.5))
+    return parts
+
+# ---------- упаковка ----------
+# ширина коробки — 10 единиц, глубина — 8, дно на уровне 0; высота передней стенки на картинке — 10 × ratio
+
+RATIOS = (0.55, 0.8, 1.15, 1.6, 2.3)     # как в cake-render.ts
+DEEP = 4.0
+
+def rbox(center, half, r=0.12, n=9):
+    """Брусок со скруглёнными рёбрами."""
+    q = np.linspace(0, math.pi / 2, n)
+    a = np.concatenate([q + i * math.pi / 2 for i in range(4)] + [[2 * math.pi]])
+    sa = np.concatenate([[(1, 1), (-1, 1), (-1, -1), (1, -1)][i] for i in range(4) for _ in range(n)] + [(1, 1)]).reshape(-1, 2)
+    e = np.concatenate([q - math.pi / 2, q]); se = np.concatenate([np.full(n, -1), np.full(n, 1)])
+    h = np.asarray(half, float) - r
+    x = np.cos(a)[:, None] * np.cos(e) * r + sa[:, :1] * h[0]; y = np.sin(a)[:, None] * np.cos(e) * r + sa[:, 1:] * h[1]
+    z = np.broadcast_to(np.sin(e) * r + se * h[2], x.shape)
+    P = np.stack([x, y, z], -1)
+    u, v = np.meshgrid([-h[0], h[0]], [-h[1], h[1]], indexing="ij")
+    cap = lambda z: np.stack([u, v, np.full(u.shape, z)], -1) + np.asarray(center)
+    return [P + np.asarray(center), cap(-half[2]), cap(half[2])]
+
+def slab(center, half, r=0.12, **kw):
+    return [Part(p, **kw) for p in rbox(center, half, r)]
+
+def plane(o, u, v, m=60, n=60, **kw):
+    s, t = np.meshgrid(np.linspace(0, 1, m), np.linspace(0, 1, n), indexing="ij")
+    P = np.asarray(o, float) + s[..., None] * np.asarray(u, float) + t[..., None] * np.asarray(v, float)
+    if "film" not in kw: kw["alb"] = kw.get("alb", 1.0) * (1 + 0.025 * noise(P * 3, 71) + 0.02 * noise(P * np.array([9, 9, 1.5]), 72))
+    return Part(P, **kw)
+
+def window_frame(H, margin=0.4, top=1.35, rad=0.6):
+    """Передняя стенка с окном: полоса между внешним краем и скруглённым окном и торец картона."""
+    n = 60; w, z0, z1 = 4.4, margin, H - top
+    q = np.linspace(0, math.pi / 2, n)
+    corners = [(w - rad, z1 - rad, 0), (-w + rad, z1 - rad, 1), (-w + rad, z0 + rad, 2), (w - rad, z0 + rad, 3)]
+    I = np.concatenate([[(cx + rad * math.cos(t + k * math.pi / 2), cz + rad * math.sin(t + k * math.pi / 2)) for t in q] for cx, cz, k in corners] + [[(w, z1 - rad)]])
+    outer = [(5, H), (-5, H), (-5, 0), (5, 0)]
+    O = np.concatenate([np.tile(outer[k], (n, 1)) for k in range(4)] + [[(5, H)]]).astype(float)
+    t = np.linspace(0, 1, 12)[None, :, None]
+    ring = I[:, None] * (1 - t) + O[:, None] * t
+    face = np.stack([ring[..., 0], np.full(ring.shape[:2], -DEEP), ring[..., 1]], -1)
+    d = np.array([-DEEP, -DEEP + 0.16])
+    lip = np.stack([np.repeat(I[:, :1], 2, 1), np.tile(d, (len(I), 1)), np.repeat(I[:, 1:], 2, 1)], -1)
+    return [Part(face, alb=1 + 0.02 * noise(face * 3, 73), rough=0.55, spec=0.25), Part(lip, alb=1.05, rough=0.6)]
+
+def ghosts(parts):
+    for p in parts: p.ghost = True
+    return parts
+
+def box(shape, side, ratio=1.0):
+    H = 10 * ratio / COS
+    card = dict(rough=0.55, spec=0.25)
+    if shape == "window":
+        lid = slab((0, 0, H - 0.42), (5.14, DEEP + 0.14, 0.5), 0.1, alb=1.04, **card)
+        inside = [plane((-5, -DEEP, 0.1), (10, 0, 0), (0, 2 * DEEP, 0), **card), plane((-5, DEEP, 0), (10, 0, 0), (0, 0, H), **card),
+                  plane((-5, -DEEP, 0), (0, 2 * DEEP, 0), (0, 0, H), **card), plane((5, -DEEP, 0), (0, 2 * DEEP, 0), (0, 0, H), **card)]
+        if side == "back": return inside + ghosts(window_frame(H) + lid)
+        return window_frame(H) + lid + [plane((-4.38, -DEEP + 0.1, 0.42), (8.76, 0, 0), (0, 0, H - 1.79), film=True, rough=0.06, spec=0.8)]
+    if shape == "clear":
+        base = slab((0, 0, 0.45), (5, DEEP, 0.45), 0.12, rough=0.3, spec=0.45)
+        lid = slab((0, 0, H - 0.45), (5, DEEP, 0.45), 0.12, rough=0.3, spec=0.45)
+        glass = dict(film=True, rough=0.04, spec=0.9)
+        A, Z = np.meshgrid(np.linspace(0, 2 * math.pi, 40), np.linspace(0.9, H - 0.9, 40), indexing="ij")
+        post = lambda x, y: Part(np.stack([x + 0.2 * np.cos(A), y + 0.2 * np.sin(A), Z], -1), **glass)
+        if side == "back":
+            return base + ghosts(lid) + [plane((-4.75, DEEP - 0.2, 0.9), (9.5, 0, 0), (0, 0, H - 1.6), **glass), post(-4.4, DEEP - 0.3), post(4.4, DEEP - 0.3)]
+        return lid + [post(-4.75, -DEEP + 0.32), post(4.75, -DEEP + 0.32), plane((-4.75, -DEEP + 0.2, 0.9), (9.5, 0, 0), (0, 0, H - 1.8), **glass)]
+    if shape == "round":
+        wall, n = 1.35, 260
+        front = (0, math.pi) if side == "front" else (math.pi, 2 * math.pi)
+        a = np.linspace(*front, n)[:, None]
+        prof = np.array([(5, 0), (5, 0.02)] + [(5, z) for z in np.linspace(0.1, wall - 0.08, 20)] + [(4.97, wall - 0.02), (4.92, wall), (4.86, wall - 0.02), (4.83, wall - 0.08)] + [(4.83, z) for z in np.linspace(wall - 0.2, 0.1, 12)])
+        P = np.stack([np.cos(a) * prof[:, 0], -np.sin(a) * prof[:, 0], np.broadcast_to(prof[:, 1], (n, len(prof)))], -1)
+        parts = [Part(P, alb=1 + 0.02 * noise(P * 4, 74), **card)]
+        if side == "back":
+            r = np.linspace(0, 4.85, 30); parts.append(Part(lathe(r, r * 0 + 0.12, 200), **card))
+            # крышка прислонена сзади
+            q = np.array([(r, 0.0) for r in np.linspace(0, 4.9, 40)] + [(5.02, -0.04), (5.08, -0.12)] + [(5.1, -z) for z in np.linspace(0.25, 1.3, 14)])
+            lid = lathe(q[:, 0], q[:, 1], 300)
+            parts.append(Part(rot(lid, rx=math.radians(74), rz=math.radians(-10), at=(-0.4, 6.5, 4.95)), alb=1.03, **card))
+        return parts
+    # подложка с бортиком, фольга
+    gold = dict(rough=0.28, spec=0.9)
+    rim = 0.32
+    return (slab((0, 0, 0.2), (4.95, DEEP - 0.05, 0.2), 0.08, **gold) + [p for s in (-1, 1) for p in slab((s * 4.87, 0, 0.42), (0.13, DEEP - 0.25, rim), 0.08, **gold)]
+            + slab((0, DEEP - 0.13, 0.42), (5, 0.13, rim), 0.08, **gold) + slab((0, -DEEP + 0.13, 0.42), (5, 0.13, rim), 0.08, **gold))
+
 # имя → (сетки, пикселей на см)
 SPRITES = {}
 for sh in ("round", "square"):
@@ -400,10 +587,19 @@ for name, fn, n, ppc in (("strawberry", strawberry, 3, 52), ("blueberry", bluebe
         SPRITES[f"{name}-{i}"] = ((lambda fn=fn, i=i: fn(i)), ppc)
 SPRITES["pearl-0"] = (lambda: [Part(ball(0.55, (0, 0, 0.5)), rough=0.14, spec=0.6)], 60)
 SPRITES["plate"] = (plate, 40)
+for sh in ("round", "heart", "star"):
+    for fi in ("matte", "glossy", "chrome", "confetti"):
+        SPRITES[f"balloon-{sh}-{fi}"] = ((lambda sh=sh, fi=fi: balloon(sh, fi)), 15)
+for side in ("back", "front"):
+    for sh in ("window", "clear"):
+        for ra in RATIOS:
+            SPRITES[f"box-{sh}-{ra}-{side}"] = ((lambda sh=sh, side=side, ra=ra: box(sh, side, ra)), 52)
+    SPRITES[f"box-round-{side}"] = ((lambda side=side: box("round", side)), 52)
+SPRITES["box-open"] = (lambda: box("open", "back"), 52)
 
 # ---------- рендер ----------
 
-def scene():
+def scene(balloon=False):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
@@ -429,6 +625,21 @@ def scene():
         o = bpy.data.objects.new(name, l); o.location = at
         o.rotation_euler = (Vector((0, 0, 5)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
         s.collection.objects.link(o)
+        return o
+    if balloon:
+        # шару нужно, чтобы было чему отражаться: светлый пол, тёмный горизонт, светлые стены
+        ramp = nt.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
+        stops = [(0, 0.85), (0.3, 0.6), (0.44, 0.3), (0.5, 0.12), (0.54, 0.75), (0.72, 1.0), (0.86, 0.45), (1, 0.7)]
+        for i, (at, v) in enumerate(stops):
+            x = e[0] if i == 0 else e[-1] if i == len(stops) - 1 else e.new(at)
+            x.position = at; x.color = (v, v, v, 1)
+        m.inputs["Rotation"].default_value = (0, math.pi / 2, 0)
+        nt.links.new(g.outputs["Fac"], ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 0.8
+        lamp("key", (-34, -44, 38), (14, 26), 15000)
+        lamp("front", (24, -60, 8), (40, 30), 3000).visible_glossy = False
+        lamp("rim", (34, 30, 6), (10, 40), 7000)
+        return s
     lamp("key", (-38, -36, 44), (22, 30), 21000)
     lamp("front", (24, -60, 18), (40, 30), 3800)
     lamp("rim", (30, 40, 34), (20, 20), 9000)
@@ -445,11 +656,16 @@ def material(kind):
         nt.links.new(nt.nodes.new("ShaderNodeHoldout").outputs[0], out.inputs[0]); return m
     if kind == "mask":
         e = nt.nodes.new("ShaderNodeEmission"); nt.links.new(attr("mix").outputs["Color"], e.inputs["Color"]); nt.links.new(e.outputs[0], out.inputs[0]); return m
+    if kind == "rim":  # чем острее угол зрения, тем заметнее плёнка
+        l = nt.nodes.new("ShaderNodeLayerWeight"); l.inputs["Blend"].default_value = 0.35
+        e = nt.nodes.new("ShaderNodeEmission"); nt.links.new(l.outputs["Facing"], e.inputs["Color"]); nt.links.new(e.outputs[0], out.inputs[0]); return m
     b = nt.nodes.new("ShaderNodeBsdfPrincipled"); nt.links.new(b.outputs[0], out.inputs[0])
     if kind == "shade":
         b.inputs["Specular IOR Level"].default_value = 0; b.inputs["Roughness"].default_value = 1
         nt.links.new(attr("tone").outputs["Color"], b.inputs["Base Color"])
         b.inputs["Subsurface Weight"].default_value = 0.35; b.inputs["Subsurface Radius"].default_value = (1, 1, 1); b.inputs["Subsurface Scale"].default_value = 0.1
+    elif kind == "metal":
+        b.inputs["Metallic"].default_value = 1; b.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1); b.inputs["Roughness"].default_value = 0.1
     else:
         sep = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(attr("surf").outputs["Color"], sep.inputs[0])
         b.inputs["Base Color"].default_value = (0, 0, 0, 1)
@@ -485,10 +701,10 @@ def shape_of(name):
     """Сетки детали и её кадр: края в сантиметрах и размер в пикселях."""
     build, ppc = SPRITES[name]
     parts = build()
-    if not name.startswith(("tier", "drip", "plate")):  # украшение лежит на столе, а не в нём
+    if not name.startswith(("tier", "drip", "plate", "balloon", "box")):  # украшение лежит на столе, а не в нём
         low = min(p.P[..., 2].min() for p in parts)
         for p in parts: p.P = p.P - np.array([0, 0, low])
-    V = np.concatenate([p.P.reshape(-1, 3) for p in parts if not p.holdout])
+    V = np.concatenate([p.P.reshape(-1, 3) for p in parts if not p.holdout and not p.ghost])
     sx, sy = V[:, 0], V[:, 2] * COS + V[:, 1] * TILT     # sy — вверх по экрану
     pad = 0.15
     x0, x1, y0, y1 = sx.min() - pad, sx.max() + pad, sy.min() - pad, sy.max() + pad
@@ -504,9 +720,10 @@ def render(name):
     import bpy, OpenEXR
     from PIL import Image
     parts, ppc, x0, y0, w, h = shape_of(name)
-    s = scene()
+    s = scene(name.startswith("balloon"))
     objs = [(add(s, p), p) for p in parts]
-    if name != "plate":  # невидимый стол: отсвет и тень у основания
+    for o, p in objs: o.visible_camera = not p.ghost
+    if name != "plate" and not name.startswith("balloon"):  # невидимый стол: отсвет и тень у основания
         lift = 0.0
         pl = Part(np.array([[[-80, -80, lift], [-80, 80, lift]], [[80, -80, lift], [80, 80, lift]]]), alb=0.8)
         floor = add(s, pl); floor.visible_camera = False
@@ -519,26 +736,49 @@ def render(name):
     co.rotation_euler = (math.pi / 2 - math.asin(TILT), 0, 0)
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     res = {}
-    mats = {k: material(k) for k in ("shade", "gloss", "mask", "holdout")}
-    for kind, spp in (("shade", SPP), ("gloss", SPP), ("mask", 24)):
+    mats = {k: material(k) for k in ("shade", "gloss", "mask", "holdout", "metal", "rim")}
+    chrome = name.endswith("-chrome")
+    film = any(p.film for p in parts)
+    passes = [("metal" if chrome else "shade", SPP), ("gloss", SPP), ("mask", 24)] + ([("film", SPP), ("rim", 24)] if film else [])
+    for kind, spp in passes:
         for o, p in objs:
-            o.data.materials.clear(); o.data.materials.append(mats["holdout" if p.holdout else kind])
+            o.hide_render = p.film != (kind in ("film", "rim")) if film else False
+            o.data.materials.clear(); o.data.materials.append(mats["holdout" if p.holdout else "gloss" if kind == "film" else kind])
         s.cycles.samples = spp
-        s.cycles.use_denoising = kind != "mask"; s.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        s.cycles.use_denoising = kind not in ("mask", "rim"); s.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
         path = os.path.join(tempfile.gettempdir(), f"sprite-{os.getpid()}-{kind}.exr")
         s.render.filepath = path
         bpy.ops.render.render(write_still=True)
         ch = OpenEXR.File(path).channels()
         res[kind] = np.asarray((ch.get("RGBA") or ch["RGB"]).pixels); os.remove(path)
+    if chrome:  # у хрома весь цвет — отражение
+        res["shade"], res["gloss"] = res["metal"], res["metal"] * 0
     al = np.clip(res["mask"][..., 3], 0, 1); un = 1 / np.maximum(al, 1e-3)
     g = lambda k, c=1: res[k][..., c] * un
     solid = al > 0.02
     shade = np.sqrt(np.clip(g("shade") / 0.8 / SHADE_MAX, 0, 1)); gloss = np.sqrt(np.clip(g("gloss") / SPEC_MAX, 0, 1))
-    bands = [np.where(solid, shade, 0.5), np.where(solid, gloss, 0), g("mask", 1) * solid, g("mask", 2) * solid, al]
+    if name.startswith("box-window") and name.endswith("back"): shade = np.minimum(shade * 1.3, 1)   # иначе торт стоит как в тёмной комнате
+    m2, m3 = g("mask", 1) * solid, g("mask", 2) * solid
+    if film:
+        cover = np.clip(res["rim"][..., 3], 0, 1)
+        body = cover * (0.14 + 0.6 * res["rim"][..., 1] ** 2) if name.startswith("balloon") else cover * (0.1 + 0.8 * res["rim"][..., 1] ** 2)
+        glare = np.clip(res["film"][..., 1], 0, 0.9)
+        if name.startswith("box") and name.endswith("front"):  # отражение окна наискосок
+            Y, X = np.mgrid[0:h, 0:w] / w
+            d = X + 0.35 * Y
+            glare = glare + cover * sum(a * smooth(-e, 0.01 - e, d - c) * smooth(-e, 0.01 - e, c - d) for c, e, a in ((0.24, 0.05, 0.2), (0.325, 0.014, 0.16)))
+        veil = 1 - (1 - body) * (1 - glare); white = np.sqrt(glare / np.maximum(veil, 1e-3)) * 0.8
+        total = al + veil * (1 - al * 0.999); mixin = veil / np.maximum(total, 1e-3)
+        fs = math.sqrt(0.95 / SHADE_MAX)
+        shade = np.where(solid, shade, fs) * (1 - mixin) + fs * mixin
+        gloss = np.where(solid, gloss, 0) * (1 - mixin) + white * mixin
+        m2, m3 = m2 * (1 - mixin) + mixin * name.startswith("box"), m3 * (1 - mixin)   # плёнка коробки — второй цвет
+        al = np.clip(1 - (1 - al) * (1 - veil), 0, 1); solid = al > 0.004
+    bands = [np.where(solid, shade, 0.5), np.where(solid, gloss, 0), m2 * solid, m3 * solid, al]
     img = (np.clip(np.concatenate(bands), 0, 1) * 255 + 0.5).astype("u1")
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(img, "L").convert("RGB").save(OUT / f"{name}.webp", quality=84, method=6)
-    lum = g("shade")[al > 0.9] / 0.8
+    lum = (shade[al > 0.9] if (al > 0.9).any() else shade) ** 2 * SHADE_MAX
     print(name, w, h, "свет", np.percentile(lum, [5, 50, 95, 99.5]).round(2), flush=True)
 
 def main():

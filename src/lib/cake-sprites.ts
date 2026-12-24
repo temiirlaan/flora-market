@@ -1,5 +1,5 @@
 /*
-  Детали торта, заранее отрендеренные в 3D (scripts/cake-sprites.py, картинки в public/cake).
+  Детали торта, коробки и шары, заранее отрендеренные в 3D (scripts/cake-sprites.py, картинки в public/cake).
   В картинке нет цветов: пять серых полос — свет, блик, доли второго и третьего цвета, непрозрачность.
   Цвета продавца подставляем здесь, поэтому одной картинки хватает на любой цвет.
 */
@@ -87,11 +87,11 @@ export function spriteFit(name: string, size: number) {
   return { x: size / 2 + (f.x - f.w / 2) * k, y: size / 2 + (f.y - f.h / 2) * k, px: f.k * k };
 }
 
-/** Рисует деталь точкой опоры в (x, y); px — пикселей холста на сантиметр. */
-export function drawSprite(ctx: Ctx, sprites: Sprites, name: string, paint: Paint, x: number, y: number, px: number) {
+/** Рисует деталь точкой опоры в (x, y); px — пикселей холста на сантиметр, stretch — во сколько раз вытянуть вверх. */
+export function drawSprite(ctx: Ctx, sprites: Sprites, name: string, paint: Paint, x: number, y: number, px: number, stretch = 1) {
   const img = sprites[name], f = FRAMES[name];
   if (!f || !ready(img)) return;
   const k = px / f.k, zoom = ctx.getTransform().a || 1;
   const pic = painted(img, name, paint, Math.max(1, Math.min(f.w, Math.round(f.w * k * zoom))));
-  ctx.drawImage(pic, x - f.x * k, y - f.y * k, f.w * k, f.h * k);
+  ctx.drawImage(pic, x - f.x * k, y - f.y * k * stretch, f.w * k, f.h * k * stretch);
 }
