@@ -24,7 +24,7 @@ export function PlanInfo({ plan, t }: { plan: PlanKey; t: Dict["plans"] }) {
 
 export function PlanCards({ t }: { t: Dict["plans"] }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-3">
+    <ul className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
       {PLAN_KEYS.map((k) => <li key={k} className="panel p-4"><PlanInfo plan={k} t={t} /></li>)}
     </ul>
   );
