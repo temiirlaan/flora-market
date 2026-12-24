@@ -80,8 +80,8 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
 
   return (
     // onSubmit, а не action: после action React сбрасывает поля, и при ошибке покупатель терял бы адрес и время
-    <form onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
-      <div className="flex flex-col gap-4">
+    <form onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="mt-6 grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="flex min-w-0 flex-col gap-4">
         <section className="panel grid gap-4 p-5 sm:grid-cols-2">
           <h2 className="text-lg font-extrabold sm:col-span-2">{t.recipient}</h2>
           <label className="field"><span>{t.name}</span><input name="recipientName" className="input" required defaultValue={defaults.name} autoComplete="name" /></label>
@@ -118,7 +118,7 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
             return n;
           });
           return (
-            <fieldset key={g.shopId} className="panel p-5" data-testid="postcards">
+            <fieldset key={g.shopId} className="panel min-w-0 p-5" data-testid="postcards">
               <legend className="sr">{t.postcard}</legend>
               <h2 className="text-lg font-extrabold" aria-hidden>{t.postcard}{groups.length > 1 ? <span className="font-semibold text-muted"> · {g.shopName}</span> : null}</h2>
               <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
@@ -138,7 +138,7 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
           );
         })}
       </div>
-      <aside className="panel h-fit p-5 lg:sticky lg:top-20">
+      <aside className="panel h-fit p-5 xl:sticky xl:top-20">
         <h2 className="text-lg font-extrabold">{t.yourOrder}</h2>
         <div className="mt-3 flex flex-col gap-4">
           {groups.map((g) => (

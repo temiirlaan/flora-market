@@ -354,3 +354,24 @@ test("нельзя выбрать прошедшее время доставки
   await expect(time).toHaveValue("12:00–15:00");
   await expect(page.getByLabel("Адрес доставки")).toHaveValue("Алматы, ул. Тестовая, 5");
 });
+
+test("оформление с открытками помещается на экране любой ширины", async ({ page }) => {
+  await login(page, "client@flora.kz", "Client12345");
+  await page.goto("/s/orange");
+  await page.getByRole("button", { name: /Нежность/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в корзину" }).click();
+  await expect(page.getByRole("link", { name: /Корзина, 1/ })).toBeVisible();
+  await page.goto("/checkout");
+  const row = page.getByTestId("postcards");
+  await expect(row).toBeVisible();
+  expect(await row.getByRole("button").count()).toBeGreaterThan(3);
+  const confirm = page.getByRole("button", { name: "Подтвердить заказ" });
+  for (const width of [320, 375, 768, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `страница при ширине ${width}`).toBeLessThanOrEqual(0);
+    // метки «скоро» не вылезают из рамок способов оплаты
+    expect(await page.locator("label:has(input[name=paymentMethod])").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length), `способы оплаты при ширине ${width}`).toBe(0);
+    const box = (await confirm.boundingBox())!;
+    expect(box.x + box.width, `кнопка при ширине ${width}`).toBeLessThanOrEqual(width);
+  }
+});
