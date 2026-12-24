@@ -15,3 +15,9 @@ export const CONTACTS = {
   phone: "+7 707 395 99 97",
   email: "hello@flora.kz",
 };
+
+/** Куда магазины переводят оплату тарифа. Пусто — в кабинете предложим запросить реквизиты в WhatsApp. */
+export const PLAN_PAYMENT = {
+  kaspiPhone: "",
+  recipient: "",
+};

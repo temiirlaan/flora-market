@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { shops, users } from "@/db/schema";
 import { shopRatings } from "@/lib/queries";
+import { planDate, PLANS, planState } from "@/lib/plans";
 import { PageTitle } from "@/components/Shell";
 import { CreateShopForm, ShopControls } from "@/components/AdminForms";
 
@@ -29,7 +30,7 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
       </div>
       <section className="panel mt-6 overflow-x-auto p-2">
         <table className="table">
-          <thead><tr><th>Магазин</th><th>Владелец</th><th>Рейтинг</th><th>Реквизиты</th><th>Статус</th><th>Действия</th></tr></thead>
+          <thead><tr><th>Магазин</th><th>Владелец</th><th>Рейтинг</th><th>Реквизиты</th><th>Тариф</th><th>Статус</th><th>Действия</th></tr></thead>
           <tbody>
             {list.map(({ s, owner, ownerPhone }) => {
               const r = ratings.get(s.id);
@@ -48,12 +49,17 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
                       </>
                     ) : <span className="badge badge-work">Не указаны</span>}
                   </td>
+                  <td className="text-sm">
+                    <div className="font-semibold">{PLANS[s.plan].title}</div>
+                    {s.paidUntil && <div className={`whitespace-nowrap text-xs ${["grace", "expired"].includes(planState(s.paidUntil)) ? "text-danger" : "text-muted"}`}>до {planDate(s.paidUntil)}</div>}
+                    {s.status === "active" && planState(s.paidUntil) === "expired" && <div className="text-xs text-danger">Скрыт: не оплачен</div>}
+                  </td>
                   <td><span className={`badge badge-${tone}`}>{label}</span></td>
                   <td><ShopControls id={s.id} status={s.status} /></td>
                 </tr>
               );
             })}
-            {!list.length && <tr><td colSpan={6} className="py-8 text-center text-muted">{missing ? "У всех опубликованных магазинов есть реквизиты" : "Магазинов пока нет"}</td></tr>}
+            {!list.length && <tr><td colSpan={7} className="py-8 text-center text-muted">{missing ? "У всех опубликованных магазинов есть реквизиты" : "Магазинов пока нет"}</td></tr>}
           </tbody>
         </table>
       </section>

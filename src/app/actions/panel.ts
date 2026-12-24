@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { bouquets, itemKindEnum, items, orders, postcards, shops } from "@/db/schema";
+import { bouquets, itemKindEnum, items, orders, planPayments, postcards, shops } from "@/db/schema";
 import { getUser } from "@/lib/auth";
 import { cakeStands, fitsCatalog, isEmpty, usedItems } from "@/lib/composition";
 import { cakeSchema, extrasSchema } from "@/lib/composition-schema";
 import { cleanOptions } from "@/lib/item-options";
+import { PLAN_KEYS, PLANS } from "@/lib/plans";
 import type { Composition } from "@/lib/types";
 import { fetchUpdates, findConnect, sendTelegram, telegramConfig } from "@/lib/telegram";
 
@@ -92,7 +93,7 @@ const bouquetSchema = z.object({
 export async function saveBouquet(_: ActionResult, fd: FormData): Promise<ActionResult> {
   try {
     const shopId = String(fd.get("shopId"));
-    await assertShopAccess(shopId);
+    const { shop } = await assertShopAccess(shopId);
     const base = bouquetSchema.parse({ name: fd.get("name"), description: fd.get("description") ?? "", price: fd.get("price"), isActive: fd.get("isActive") });
     const shopItems = await db.select().from(items).where(eq(items.shopId, shopId));
     const ids = new Map(shopItems.map((i) => [i.id, i.kind]));
@@ -117,6 +118,14 @@ export async function saveBouquet(_: ActionResult, fd: FormData): Promise<Action
     if (!fitsCatalog(composition, shopItems)) return { error: "Одной из позиций состава больше нет в каталоге. Обновите страницу" };
     if (composition.cake && !cakeStands(composition.cake, shopItems)) return { error: "Верхний ярус больше нижнего. Поменяйте их местами" };
     const id = String(fd.get("id") ?? "");
+    const { maxBouquets, title } = PLANS[shop.plan];
+    if (base.isActive && maxBouquets !== null) {
+      const others = and(eq(bouquets.shopId, shopId), eq(bouquets.isActive, true), id ? ne(bouquets.id, id) : undefined);
+      const [{ n }] = await db.select({ n: count() }).from(bouquets).where(others);
+      // уже опубликованную позицию можно править и сверх лимита: на витрине всё равно видны только первые
+      const cur = id ? await db.query.bouquets.findFirst({ where: and(eq(bouquets.id, id), eq(bouquets.shopId, shopId)), columns: { isActive: true } }) : undefined;
+      if (n >= maxBouquets && !cur?.isActive) return { error: `В тарифе «${title}» на витрине может быть до ${maxBouquets} готовых наборов. Скройте лишний или смените тариф` };
+    }
     if (id) {
       const r = await db.update(bouquets).set({ ...base, composition }).where(and(eq(bouquets.id, id), eq(bouquets.shopId, shopId))).returning({ id: bouquets.id });
       if (!r.length) return { error: "Не нашли эту позицию. Обновите страницу" };
@@ -146,7 +155,8 @@ const postcardSchema = z.object({
 export async function savePostcard(_: ActionResult, fd: FormData): Promise<ActionResult> {
   try {
     const shopId = String(fd.get("shopId"));
-    await assertShopAccess(shopId);
+    const { shop } = await assertShopAccess(shopId);
+    if (!PLANS[shop.plan].postcards) return { error: "Открытки доступны в тарифах «Про» и «Макс»" };
     const data = postcardSchema.parse({ name: fd.get("name"), price: fd.get("price") || 0, isActive: fd.get("isActive") });
     const id = String(fd.get("id") ?? "");
     if (id) {
@@ -223,6 +233,22 @@ export async function savePayout(_: ActionResult, fd: FormData): Promise<ActionR
     revalidatePath("/panel", "layout");
     revalidatePath("/admin", "layout");
     return { ok: "Реквизиты сохранены" };
+  } catch (e) { return fail(e); }
+}
+
+/* ---------- Тариф ---------- */
+
+/** Магазин сообщает, что перевёл оплату. Сумму берём с сервера, срок продлевает админ. */
+export async function requestPlanPayment(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  try {
+    const shopId = String(fd.get("shopId"));
+    const { shop } = await assertShopAccess(shopId);
+    if (shop.status === "pending") return { error: "Тариф можно оплатить после одобрения магазина" };
+    const plan = z.enum(PLAN_KEYS, "Выберите тариф").parse(fd.get("plan"));
+    const r = await db.insert(planPayments).values({ shopId, plan, amount: PLANS[plan].price }).onConflictDoNothing().returning({ id: planPayments.id });
+    if (!r.length) return { error: "Предыдущая оплата ещё на проверке" };
+    revalidatePath("/admin", "layout");
+    return done("Отправлено на проверку");
   } catch (e) { return fail(e); }
 }
 

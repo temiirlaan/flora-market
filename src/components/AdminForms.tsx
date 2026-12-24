@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { createShop, createUser, moderatePhoto, openShopCabinet, resetPassword, setShopStatus, updateUser } from "@/app/actions/admin";
+import { createShop, createUser, decidePlanPayment, moderatePhoto, openShopCabinet, resetPassword, setShopStatus, updateUser } from "@/app/actions/admin";
 import { Notice } from "./ui";
 
 const ROLE_LABEL = { admin: "Администратор", shop: "Магазин", customer: "Покупатель" } as const;
@@ -85,6 +85,19 @@ export function ModerationButtons({ id }: { id: string }) {
     <div className="flex gap-2">
       <button type="button" className="btn btn-sm btn-sage flex-1" disabled={pending} onClick={() => start(async () => { await moderatePhoto(id, "approved"); })}>Одобрить</button>
       <button type="button" className="btn btn-sm btn-danger flex-1" disabled={pending} onClick={() => start(async () => { await moderatePhoto(id, "rejected"); })}>Отклонить</button>
+    </div>
+  );
+}
+
+export function PlanPaymentButtons({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string>();
+  const decide = (d: "confirmed" | "rejected") => start(async () => setError((await decidePlanPayment(id, d))?.error));
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className="btn btn-sm btn-sage" disabled={pending} onClick={() => decide("confirmed")}>Подтвердить</button>
+      <button type="button" className="btn btn-sm btn-danger" disabled={pending} onClick={() => decide("rejected")}>Отклонить</button>
+      {error && <span className="text-xs text-danger">{error}</span>}
     </div>
   );
 }

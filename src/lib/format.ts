@@ -18,6 +18,13 @@ export const ORDER_STATUS: Record<string, { label: string; tone: "new" | "work" 
   cancelled: { label: "Отменён", tone: "bad" },
 };
 
+/** Оплата тарифа магазином. */
+export const PLAN_PAYMENT_STATUS = {
+  pending: { label: "На проверке", tone: "work" },
+  confirmed: { label: "Подтверждена", tone: "done" },
+  rejected: { label: "Не найдена", tone: "bad" },
+} as const;
+
 /** Способы оплаты. available: false — показываем как «скоро», пока не подключён платёжный сервис. */
 export const PAYMENT_METHODS = {
   cash: { label: "Наличными курьеру", short: "наличными при получении", available: true },
