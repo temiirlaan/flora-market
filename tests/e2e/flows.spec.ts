@@ -369,6 +369,8 @@ test("оформление с открытками помещается на э�
   for (const width of [320, 375, 768, 1024, 1100, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `страница при ширине ${width}`).toBeLessThanOrEqual(0);
+    // метки «скоро» не вылезают из рамок способов оплаты
+    expect(await page.locator("label:has(input[name=paymentMethod])").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length), `способы оплаты при ширине ${width}`).toBe(0);
     const box = (await confirm.boundingBox())!;
     expect(box.x + box.width, `кнопка при ширине ${width}`).toBeLessThanOrEqual(width);
   }
