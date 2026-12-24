@@ -45,4 +45,4 @@ export function nextPaidUntil(s: Omit<Sub, "status">, plan: PlanKey, trial: bool
   return addDays(new Date(now.getTime() + (trial ? Math.min(left, converted) : converted)), PERIOD_DAYS);
 }
 
-export const planDate = (d: Date) => d.toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty", day: "numeric", month: "long", year: "numeric" });
+export const planDate = (d: Date) => d.toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty", day: "numeric", month: "long", year: "numeric" }).replace(/\s?г\.$/, "");
