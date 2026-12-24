@@ -4,15 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { checkoutPostcards, placeOrder } from "@/app/actions/orders";
 import { cart, useCart } from "@/lib/cart";
+import { addDays, almatyDay, availableSlots, firstDeliveryDay } from "@/lib/delivery";
 import { DELIVERY_SLOTS, money, PAYMENT_METHODS, type PaymentMethod } from "@/lib/format";
 import { groupByShop, LinePreview } from "./CartView";
 import { useDict } from "@/lib/i18n/client";
 import { Empty, Notice } from "./ui";
-
-function today(offset = 0) {
-  const d = new Date(Date.now() + offset * 864e5);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 export function CheckoutForm({ defaults }: { defaults: { name: string; phone: string } }) {
   const lines = useCart();
@@ -21,6 +17,14 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // «Сейчас» обновляем при смене даты и после отказа сервера, чтобы выбор не менялся незаметно для покупателя
+  const [now, setNow] = useState(() => new Date());
+  const [day, setDay] = useState(() => firstDeliveryDay(now));
+  const [slot, setSlot] = useState(DELIVERY_SLOTS[2]);
+  const minDay = firstDeliveryDay(now);
+  // пока дату набирают с клавиатуры, она может быть неполной — тогда показываем интервалы ближайшего дня
+  const slots = availableSlots(day > minDay ? day : minDay, now);
+  const deliverySlot = slots.includes(slot) ? slot : slots[0];
   const groups = groupByShop(lines);
   const shopKey = groups.map((g) => g.shopId).join(",");
   const [cards, setCards] = useState<CheckoutPostcard[]>([]);
@@ -55,31 +59,38 @@ export function CheckoutForm({ defaults }: { defaults: { name: string; phone: st
         recipientName: String(fd.get("recipientName") ?? ""),
         phone: String(fd.get("phone") ?? ""),
         address: String(fd.get("address") ?? ""),
-        deliveryDate: String(fd.get("deliveryDate") ?? ""),
-        deliveryTime: String(fd.get("deliveryTime") ?? ""),
+        deliveryDate: day,
+        deliveryTime: deliverySlot,
         comment: String(fd.get("comment") ?? ""),
         paymentMethod: String(fd.get("paymentMethod") ?? "cash"),
         postcards: pickedCards.map((p) => ({ shopId: p.shopId, postcardId: p.card.id, text: p.text })),
         lines: lines.map((l) => ({ shopId: l.shopId, bouquetId: l.bouquetId, composition: l.composition, qty: l.qty, preview: l.preview, title: l.title, clientPrice: l.price })),
       });
-      if (res.error) { setError(res.error); return; }
+      if (res.error) {
+        const fresh = new Date(), first = firstDeliveryDay(fresh);
+        setError(res.error);
+        setNow(fresh);
+        setDay((v) => (v < first ? first : v));
+        return;
+      }
       cart.clear();
       router.push(`/account?placed=${res.count}`);
     });
   }
 
   return (
-    <form action={submit} className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+    // onSubmit, а не action: после action React сбрасывает поля, и при ошибке покупатель терял бы адрес и время
+    <form onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="flex flex-col gap-4">
         <section className="panel grid gap-4 p-5 sm:grid-cols-2">
           <h2 className="text-lg font-extrabold sm:col-span-2">{t.recipient}</h2>
           <label className="field"><span>{t.name}</span><input name="recipientName" className="input" required defaultValue={defaults.name} autoComplete="name" /></label>
           <label className="field"><span>{t.phone}</span><input name="phone" className="input" required defaultValue={defaults.phone} inputMode="tel" placeholder="+7 700 000 00 00" autoComplete="tel" /></label>
           <label className="field sm:col-span-2"><span>{t.address}</span><input name="address" className="input" required placeholder={t.addressPh} autoComplete="street-address" /></label>
-          <label className="field"><span>{t.date}</span><input type="date" name="deliveryDate" className="input" required min={today()} max={today(60)} defaultValue={today()} /></label>
+          <label className="field"><span>{t.date}</span><input type="date" name="deliveryDate" className="input" required min={minDay} max={addDays(almatyDay(now), 60)} value={day} onChange={(e) => { setDay(e.target.value); setNow(new Date()); }} /></label>
           <label className="field"><span>{t.time}</span>
-            <select name="deliveryTime" className="select" required defaultValue={DELIVERY_SLOTS[2]}>
-              {DELIVERY_SLOTS.map((s) => <option key={s}>{s}</option>)}
+            <select name="deliveryTime" className="select" required value={deliverySlot} onChange={(e) => setSlot(e.target.value)}>
+              {slots.map((s) => <option key={s}>{s}</option>)}
             </select>
           </label>
           <label className="field sm:col-span-2"><span>{t.comment}</span><textarea name="comment" className="textarea" maxLength={500} placeholder={t.commentPh} /></label>

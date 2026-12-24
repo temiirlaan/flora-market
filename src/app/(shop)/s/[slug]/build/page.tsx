@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getShopBySlug, shopCatalog, shopPostcards } from "@/lib/queries";
@@ -8,19 +9,25 @@ import { Constructor } from "@/components/Constructor";
 import { getDict } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata() {
-  return { title: (await getDict()).builder.title };
+
+// нужны и заголовку вкладки, и странице — читаем из базы один раз
+const loadShop = cache(getShopBySlug), loadCatalog = cache((shopId: string) => shopCatalog(shopId));
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const [shop, t] = await Promise.all([loadShop((await params).slug), getDict()]);
+  const cakes = shop && (await loadCatalog(shop.id)).items.some((i) => i.kind === "cake_tier");
+  return { title: cakes ? t.builder.titleCake : t.builder.title };
 }
 
 export default async function BuildPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> }) {
-  const shop = await getShopBySlug((await params).slug);
+  const shop = await loadShop((await params).slug);
   if (!shop) notFound();
   if (!isShopOpen(shop)) {
     const u = await getUser();
     if (!(u && (u.role === "admin" || u.id === shop.ownerId))) notFound();
   }
   const { from } = await searchParams;
-  const [cat, postcards, t] = await Promise.all([shopCatalog(shop.id), shopPostcards([shop.id]), getDict()]);
+  const [cat, postcards, t] = await Promise.all([loadCatalog(shop.id), shopPostcards([shop.id]), getDict()]);
   const items = cat.items.map(({ id, kind, name, price, color, options, isStandard, photo }) => ({ id, kind, name, price, color, options, isStandard, photo }));
   const b = from ? cat.bouquets.find((x) => x.id === from) : undefined;
   const cakes = items.some((i) => i.kind === "cake_tier");

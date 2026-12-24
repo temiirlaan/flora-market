@@ -9,6 +9,7 @@ import { bouquets, items, orderItems, orders, photos, postcards, reviews, shops 
 import { getUser } from "@/lib/auth";
 import { cakeStands, extrasCount, fitsCatalog, isEmpty, MAX_EXTRAS } from "@/lib/composition";
 import { compositionSchema } from "@/lib/composition-schema";
+import { deliveryError } from "@/lib/delivery";
 import { describe } from "@/lib/describe";
 import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
 import { PLANS } from "@/lib/plans";
@@ -73,8 +74,8 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
   if (!PAYMENT_METHODS[d.paymentMethod].available) return { error: "Этот способ оплаты пока недоступен. Выберите оплату наличными" };
-  const date = new Date(d.deliveryDate + "T23:59:59+05:00");
-  if (Number.isNaN(date.getTime()) || date.getTime() < Date.now()) return { error: "Дата доставки уже прошла" };
+  const late = deliveryError(d.deliveryDate, d.deliveryTime, new Date());
+  if (late) return { error: late };
 
   const shopIds = [...new Set(d.lines.map((l) => l.shopId))];
   const shopRows = await db.select().from(shops).where(and(inArray(shops.id, shopIds), shopOpen()));

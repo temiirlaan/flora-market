@@ -6,7 +6,7 @@ import { CANVAS_H, CANVAS_W, MAX_DRAWN, renderBouquet, type BouquetInput } from 
 import { boxIcon, cakeSprites, coatingIcon, decorIcon, iconSprites, renderCake, type CakeInput } from "./cake-render";
 import { type Sprites, spriteUrl } from "./cake-sprites";
 import { type Ctx, shade } from "./draw";
-import { balloonSpots, balloonStrings, drawBalloon, drawToy, type RenderBalloon, type RenderToy } from "./gift-render";
+import { balloonSprite, balloonSpots, balloonStrings, drawBalloon, drawToy, type RenderBalloon, type RenderToy } from "./gift-render";
 import type { CatalogItem, Composition } from "./types";
 
 export { CANVAS_H, CANVAS_W };
@@ -21,6 +21,8 @@ export type SceneInput = {
   cake: CakeInput | null;
   balloons: RenderBalloon[];
   toys: RenderToy[];
+  /** Детали торта, коробки и шары. */
+  sprites: Sprites;
   text?: SceneText;
 };
 
@@ -52,14 +54,17 @@ export function sceneInput(c: Composition, items: CatalogItem[], image: GetImage
     decor: c.cake!.decorIds.flatMap((id) => { const it = get(id); return it ? [{ shape: it.options.shape ?? "berries", color: it.color, img: img(it) }] : []; }),
     box: box ? { shape: box.options.shape ?? "window", color: box.color } : null,
   } : null;
+  const balloons = extras.filter((i) => i.kind === "balloon").map((i) => ({ shape: i.options.shape ?? "round", finish: i.options.finish ?? "matte", color: i.color, text: i.options.text, img: img(i), photo: !!i.photo }));
+  const names = new Set([...(cake ? cakeSprites(cake) : []), ...balloons.filter((b) => !b.photo).map(balloonSprite)]);
+  const sprites: Sprites = Object.fromEntries([...names].map((n) => [n, image(spriteUrl(n))]));
   return {
+    sprites, balloons,
     bouquet: flowers.length ? {
       flowers, doubleLayer: c.doubleLayer,
       wrapper: w ? { color: w.color, transparent: w.isStandard, img: w.isStandard ? null : img(w) } : null,
       ribbon: r ? { color: r.color, img: img(r) } : null,
     } : null,
-    cake: cake && { ...cake, sprites: Object.fromEntries(cakeSprites(cake).map((n) => [n, image(spriteUrl(n))])) },
-    balloons: extras.filter((i) => i.kind === "balloon").map((i) => ({ shape: i.options.shape ?? "round", finish: i.options.finish ?? "matte", color: i.color, text: i.options.text, img: img(i) })),
+    cake: cake && { ...cake, sprites },
     toys: extras.filter((i) => i.kind === "toy").map((i) => ({ color: i.color, img: img(i) })),
   };
 }
@@ -98,7 +103,7 @@ export function renderScene(ctx: Ctx, s: SceneInput) {
   const cakeX = both ? 415 : toys.length === 1 ? 225 : CANVAS_W / 2;
   if (balloons.length) {
     balloonStrings(ctx, balloons, spots, { x: s.cake && !both ? cakeX : CANVAS_W / 2, y: main ? 560 : 640 });
-    balloons.forEach((b, i) => drawBalloon(ctx, b, spots[i].x, spots[i].y, spots[i].r, 60 + i * 17));
+    balloons.forEach((b, i) => drawBalloon(ctx, s.sprites, b, spots[i].x, spots[i].y, spots[i].r));
   }
 
   if (s.bouquet) {
@@ -144,9 +149,13 @@ const iconCake = (it: IconItem) => ({
   tiers: [{ size: 18, shape: it.options.shape ?? "round", sponge: it.color, filling: "#fff6e8", coating: { color: "#fff6ee", finish: "smooth" } }],
 });
 
+const iconBalloon = (it: IconItem) => ({ shape: it.options.shape ?? "round", finish: it.options.finish ?? "matte", color: it.color, text: it.options.text });
+
 /** Загружает детали, из которых рисуется значок товара. */
 export async function loadIconSprites(it: IconItem): Promise<Sprites> {
   const names = it.kind === "cake_tier" ? cakeSprites(iconCake(it))
+    : it.kind === "balloon" ? [balloonSprite(iconBalloon(it))]
+    : it.kind === "cake_box" ? iconSprites(it.kind, it.options.shape ?? "window", "")
     : it.kind === "cake_decor" || it.kind === "cake_coating" ? iconSprites(it.kind, it.options.shape ?? "berries", it.options.finish ?? "smooth") : [];
   return Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadImage(spriteUrl(n))] as const)));
 }
@@ -155,9 +164,9 @@ export async function loadIconSprites(it: IconItem): Promise<Sprites> {
 export function renderItemIcon(ctx: Ctx, it: IconItem, size: number, sprites: Sprites) {
   ctx.clearRect(0, 0, size, size);
   const o = it.options;
-  if (it.kind === "balloon") return drawBalloon(ctx, { shape: o.shape ?? "round", finish: o.finish ?? "matte", color: it.color, text: o.text }, size / 2, size * 0.47, size * 0.37, 5);
+  if (it.kind === "balloon") return drawBalloon(ctx, sprites, iconBalloon(it), size / 2, size * 0.47, size * 0.37);
   if (it.kind === "toy") return drawToy(ctx, { color: it.color }, size / 2, size * 0.95, size * 0.88);
-  if (it.kind === "cake_box") return boxIcon(ctx, { shape: o.shape ?? "window", color: it.color }, size);
+  if (it.kind === "cake_box") return boxIcon(ctx, sprites, { shape: o.shape ?? "window", color: it.color }, size);
   if (it.kind === "cake_decor") return decorIcon(ctx, sprites, { shape: o.shape ?? "berries", color: it.color }, size);
   if (it.kind === "cake_coating") return coatingIcon(ctx, sprites, it.color, o.finish ?? "smooth", size);
   if (it.kind === "cake_tier") return renderCake(ctx, { ...iconCake(it), sprites }, { cx: size / 2, floor: size * 0.95, maxW: size * 0.98, maxH: size * 0.9 });

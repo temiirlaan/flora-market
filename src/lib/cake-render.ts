@@ -3,7 +3,7 @@
   Справа вырезан кусок до самой оси, поэтому у всех ярусов сразу видно коржи и начинку на срезе.
 */
 import { drawSprite, spriteFit, spriteFoot, type Paint, type Sprites } from "./cake-sprites";
-import { type Ctx, fitText, mix, ready, rng, shade, subjectRect } from "./draw";
+import { type Ctx, fitText, mix, ready, rng, subjectRect } from "./draw";
 
 export type RenderTier = { size: number; shape: string; sponge: string; filling: string | null; coating: { color: string; finish: string } | null };
 export type RenderDecor = { shape: string; color: string; img?: HTMLImageElement | null };
@@ -77,6 +77,10 @@ export function cakeSprites(c: Omit<CakeInput, "sprites">): string[] {
     if (c.decor.some((d) => d.shape === "drip")) names.add(`drip-${s.name}`);
   }
   for (const d of c.decor) if (d.shape !== "drip") look(d.shape).sprites.forEach((n) => names.add(n));
+  if (c.box && c.tiers.length) {
+    const { box } = measure(c);
+    if (box) { names.add(box.back); if (box.front) names.add(box.front); }
+  }
   return [...names];
 }
 
@@ -189,103 +193,68 @@ function plaque(ctx: Ctx, text: string, cx: number, y: number, r: number, height
   ctx.restore();
 }
 
-type BoxGeo = { x0: number; x1: number; top: number; floor: number };
+/*
+  Коробка в картинках: ширина 10 единиц, точка опоры — середина дна. Высоты заданы в тех же единицах:
+  below — насколько коробка выступает к зрителю ниже середины дна, raise — толщина дна под тортом,
+  head — сколько места над тортом закрывает крышка, over — задний край крышки или вся откинутая крышка.
+*/
+const BOX_RATIOS = [0.55, 0.8, 1.15, 1.6, 2.3]; // высота к ширине, как в scripts/cake-sprites.py
+const BOX_PAD = 1.32; // во сколько раз коробка шире торта
+type BoxLook = { below: number; raise: number; head: number; over: number; tall: boolean };
+const BOXES: Record<string, BoxLook> = {
+  window: { below: 1.2, raise: 0.1, head: 2.8, over: 1.3, tall: true },
+  clear: { below: 1.2, raise: 0.86, head: 2.3, over: 1.2, tall: true },
+  round: { below: 1.5, raise: 0.12, head: 0, over: 0, tall: false },
+  open: { below: 1.2, raise: 0.38, head: 0, over: 0, tall: false },
+};
+const ROUND_LID = 12; // откинутая крышка круглой коробки, единиц над серединой дна
+const boxLook = (shape: string) => BOXES[shape] ?? BOXES.window;
+const boxName = (shape: string) => (BOXES[shape] ? shape : "window");
 
-function boxBack(ctx: Ctx, b: RenderBox, g: BoxGeo, cx: number) {
-  const w = g.x1 - g.x0;
-  ctx.save();
-  if (b.shape === "round") {
-    // крышка прислонена сзади
-    const r = w * 0.4;
-    ctx.fillStyle = shade(b.color, -0.2);
-    ctx.beginPath(); ctx.ellipse(g.x0 + r * 0.72 + 5, g.floor - r * 0.96, r * 0.95, r, -0.14, 0, 7); ctx.fill();
-    ctx.fillStyle = shade(b.color, 0.06);
-    ctx.beginPath(); ctx.ellipse(g.x0 + r * 0.72, g.floor - r * 0.96, r * 0.95, r, -0.14, 0, 7); ctx.fill();
-    ctx.strokeStyle = shade(b.color, 0.35); ctx.lineWidth = 2; ctx.stroke();
-  } else if (b.shape === "window") {
-    const gr = ctx.createLinearGradient(g.x0, 0, g.x1, 0);
-    gr.addColorStop(0, shade(b.color, -0.24)); gr.addColorStop(0.5, shade(b.color, -0.1)); gr.addColorStop(1, shade(b.color, -0.27));
-    ctx.fillStyle = gr;
-    ctx.fillRect(g.x0, g.top, w, g.floor - g.top);
-  } else if (b.shape === "clear") {
-    ctx.fillStyle = "rgba(214,232,244,0.28)";
-    ctx.fillRect(g.x0 + 6, g.top, w - 12, g.floor - g.top);
-  }
-  // дно
-  if (b.shape === "round") {
-    ctx.fillStyle = shade(b.color, -0.25);
-    ctx.beginPath(); ctx.ellipse(cx, g.floor - w * 0.1, w * 0.46, w * 0.46 * TILT, 0, 0, 7); ctx.fill();
-  } else if (b.shape === "open") {
-    ctx.fillStyle = shade(b.color, -0.12);
-    ctx.beginPath(); ctx.moveTo(g.x0 + 24, g.floor - w * 0.26); ctx.lineTo(g.x1 - 24, g.floor - w * 0.26); ctx.lineTo(g.x1, g.floor); ctx.lineTo(g.x0, g.floor); ctx.fill();
-  }
-  ctx.restore();
+/** Задняя и передняя половины коробки: торт рисуется между ними. */
+function boxLayers(shape: string, ratio: number): { back: string; front: string | null; stretch: number } {
+  const name = boxName(shape);
+  if (name === "open") return { back: "box-open", front: null, stretch: 1 };
+  if (name === "round") return { back: "box-round-back", front: "box-round-front", stretch: 1 };
+  const near = BOX_RATIOS.reduce((a, b) => (Math.abs(Math.log(ratio / b)) < Math.abs(Math.log(ratio / a)) ? b : a));
+  return { back: `box-${name}-${near}-back`, front: `box-${name}-${near}-front`, stretch: ratio / near };
 }
+const boxPaint = (b: RenderBox): Paint => [b.color, "#7fa9c2"]; // второй цвет — плёнка: голубоватая, чтобы стенки были видны на белом
 
-function boxFront(ctx: Ctx, b: RenderBox, g: BoxGeo, cx: number) {
-  const w = g.x1 - g.x0, h = g.floor - g.top;
-  const cardboard = ctx.createLinearGradient(g.x0, g.top, g.x1, g.floor);
-  cardboard.addColorStop(0, shade(b.color, 0.18)); cardboard.addColorStop(0.6, shade(b.color, 0)); cardboard.addColorStop(1, shade(b.color, -0.14));
-  const glare = (x: number, gw: number, a: number, y0: number, y1: number) => {
-    const gr = ctx.createLinearGradient(x - gw, 0, x + gw, 0);
-    gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = gr; ctx.fillRect(x - gw, y0, gw * 2, y1 - y0);
-  };
-  ctx.save();
-  if (b.shape === "window") {
-    const m = 16;
-    ctx.fillStyle = cardboard;
-    ctx.beginPath();
-    ctx.rect(g.x0, g.top, w, h);
-    ctx.roundRect(g.x0 + m, g.top + m, w - m * 2, h - m * 2 - 6, 14);
-    ctx.fill("evenodd");
-    ctx.strokeStyle = shade(b.color, -0.3, 0.6); ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(g.x0 + m, g.top + m, w - m * 2, h - m * 2 - 6, 14); ctx.stroke();
-    // крышка сверху
-    ctx.fillStyle = shade(b.color, 0.28);
-    ctx.beginPath(); ctx.moveTo(g.x0, g.top); ctx.lineTo(g.x0 + 20, g.top - 20); ctx.lineTo(g.x1 - 20, g.top - 20); ctx.lineTo(g.x1, g.top); ctx.fill();
-    glare(g.x0 + w * 0.2, 16, 0.28, g.top + m, g.floor - m - 6);
-    glare(g.x0 + w * 0.29, 6, 0.22, g.top + m, g.floor - m - 6);
-  } else if (b.shape === "clear") {
-    glare(g.x0 + w * 0.14, 18, 0.5, g.top, g.floor);
-    glare(g.x0 + w * 0.88, 9, 0.4, g.top, g.floor);
-    ctx.strokeStyle = "rgba(130,160,180,0.5)"; ctx.lineWidth = 1.5;
-    ctx.strokeRect(g.x0 + 6, g.top, w - 12, h);
-    ctx.fillStyle = cardboard;
-    ctx.beginPath(); ctx.roundRect(g.x0, g.top - 14, w, 24, 4); ctx.fill();
-    ctx.beginPath(); ctx.roundRect(g.x0, g.floor - 16, w, 20, 4); ctx.fill();
-  } else if (b.shape === "round") {
-    // передняя стенка: низ торта спрятан за бортиком
-    const rx = w * 0.46, ry = rx * TILT, y = g.floor - w * 0.1, wall = w * 0.15;
-    ctx.fillStyle = cardboard;
-    ctx.beginPath(); ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI); ctx.lineTo(cx - rx, y - wall);
-    ctx.ellipse(cx, y - wall, rx, ry, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shade(b.color, 0.4); ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(cx, y - wall, rx, ry, 0, 0, Math.PI); ctx.stroke();
-  } else {
-    ctx.fillStyle = cardboard;
-    ctx.beginPath(); ctx.roundRect(g.x0, g.floor - 20, w, 24, 4); ctx.fill();
-  }
-  ctx.restore();
+/** Размеры торта, украшений и коробки в сантиметрах. */
+function measure(c: Omit<CakeInput, "sprites">) {
+  const widest = Math.max(...c.tiers.map((t) => t.size)), topR = c.tiers[c.tiers.length - 1].size / 2;
+  const plans = c.tiers.map((t) => tierSprite(t, c.cut));
+  const height = plans.reduce((a, p) => a + TIER_CM * p.k, 0);
+  const inscription = c.inscription.trim();
+  const tall = c.decor.some((d) => d.shape === "candles") ? 8.5 : c.decor.length ? 3.5 : 0;
+  const sign = inscription ? (tall > 6 ? tall + 5.5 : 8.5) : 0; // табличка стоит выше огоньков свечей
+  const above = Math.max(tall, sign); // место над тортом
+  const room = Math.max(sign, tall + topR * TILT * 0.8, topR * TILT); // под крышкой: дальние украшения на картинке выше ближних
+  const unit = (widest * BOX_PAD) / 10;
+  const look = c.box && boxLook(c.box.shape);
+  const box = c.box && look ? {
+    ...look, unit,
+    ...boxLayers(c.box.shape, (look.raise + look.head + (height + room) / unit) / 10),
+  } : null;
+  return { widest, plans, height, inscription, sign, above, room, box };
 }
 
 /** Рисует торт, вписав его вместе с упаковкой в area. */
 export function renderCake(ctx: Ctx, input: CakeInput, area: CakeArea) {
   if (!input.tiers.length) return;
   const { cx } = area, { sprites, cut } = input;
-  const widest = Math.max(...input.tiers.map((t) => t.size));
-  const inscription = input.inscription.trim();
-  const tall = input.decor.some((d) => d.shape === "candles") ? 8.5 : input.decor.length ? 3.5 : 0;
-  const sign = inscription ? (tall > 6 ? tall + 5.5 : 8.5) : 0; // табличка стоит выше огоньков свечей
-  const above = Math.max(tall, sign); // место над тортом, см
-  const pad = input.box ? 1.32 : 1.26; // запас по ширине на упаковку или блюдо
-  const plans = input.tiers.map((t) => tierSprite(t, cut));
-  const cmH = plans.reduce((a, p) => a + TIER_CM * p.k, 0) + widest * TILT * 0.95 + above + (input.box ? 4 : widest * 0.05 + 1);
+  const { widest, plans, height, inscription, sign, above, room, box } = measure(input);
+  const pad = box ? BOX_PAD : 1.26; // запас по ширине на упаковку или блюдо
+  let cmH = height + widest * TILT * 0.95 + above + widest * 0.05 + 1;
+  if (box) {
+    cmH = height + room + (box.below + box.raise + box.head + box.over) * box.unit;
+    if (box.back === "box-round-back") cmH = Math.max(cmH, (box.below + ROUND_LID) * box.unit);
+  }
   const px = Math.min(area.maxW / (widest * pad), area.maxH / cmH, 16);
   const plateR = (widest / 2) * 1.24 * px;
-  const front = (input.box ? widest / 2 * px : plateR) * TILT; // насколько торт выступает к зрителю
-  const lift = input.box ? (input.box.shape === "round" ? 0.115 * widest * pad * px : 20) : plateR * 0.07;
-  let y = area.floor - front - lift;
+  const unit = (box?.unit ?? 0) * px, boxY = area.floor - (box?.below ?? 0) * unit; // середина дна коробки
+  let y = box ? boxY - box.raise * unit : area.floor - plateR * TILT - plateR * 0.07;
   const base = y;
   const tiers: Tier[] = input.tiers.map((t, i) => {
     const h = TIER_CM * plans[i].k * px;
@@ -293,20 +262,15 @@ export function renderCake(ctx: Ctx, input: CakeInput, area: CakeArea) {
     y -= h;
     return out;
   });
-  const topY = y;
-  const geo: BoxGeo = {
-    x0: cx - (widest * pad * px) / 2, x1: cx + (widest * pad * px) / 2, floor: area.floor,
-    top: topY - Math.max(above * px, (tiers[tiers.length - 1].r) * TILT) - 1.6 * px,
-  };
 
-  if (input.box) {
-    boxBack(ctx, input.box, geo, cx);
+  if (input.box && box) {
+    shadow(ctx, cx + unit * 0.3, boxY + unit * 0.35, unit * 6.4, unit * 2, 0.4, 0.6);
+    drawSprite(ctx, sprites, box.back, boxPaint(input.box), cx, boxY, unit, box.stretch);
     // тонкая подложка
-    const br = (widest / 2) * px * 1.1;
-    ctx.fillStyle = "rgba(60,30,20,0.16)";
-    ctx.beginPath(); ctx.ellipse(cx, base + 7, br, br * TILT, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = "#fbf7f1"; ctx.strokeStyle = "#d9c3a0"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(cx, base + 3, br, br * TILT, 0, 0, 7); ctx.fill(); ctx.stroke();
+    const br = (widest / 2) * px * 1.05;
+    shadow(ctx, cx + br * 0.04, base + 4, br * 1.12, br * TILT * 1.16, 0.4, 0.8);
+    ctx.fillStyle = "#fbf7f1"; ctx.strokeStyle = "#d9c3a0"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(cx, base + 2, br, br * TILT, 0, 0, 7); ctx.fill(); ctx.stroke();
   } else {
     shadow(ctx, cx + plateR * 0.05, base + plateR * 0.09, plateR * 1.06, plateR * TILT * 1.12, 0.4, 0.7);
     drawSprite(ctx, sprites, "plate", ["#fffdf9", "#cda04a"], cx, base, plateR / 10);
@@ -348,12 +312,13 @@ export function renderCake(ctx: Ctx, input: CakeInput, area: CakeArea) {
     put(pieces.filter((p) => !p.back));
   };
   build(0);
-  if (input.box) boxFront(ctx, input.box, geo, cx);
+  if (input.box && box?.front) drawSprite(ctx, sprites, box.front, boxPaint(input.box), cx, boxY, unit, box.stretch);
 }
 
 /** Картинки для значка украшения или покрытия в списке. */
 export function iconSprites(kind: string, shape: string, finish: string): string[] {
   if (kind === "cake_coating") return [`tier-round-12-${finish}`];
+  if (kind === "cake_box") { const b = boxLayers(shape, 0.8); return b.front ? [b.back, b.front] : [b.back]; }
   return shape === "drip" ? ["drip-round-12"] : [look(shape).sprites[0]];
 }
 
@@ -377,24 +342,11 @@ export function coatingIcon(ctx: Ctx, sprites: Sprites, color: string, finish: s
   centered(size, name, (x, y, px) => drawSprite(ctx, sprites, name, [color, "#e9c98f", "#fff6e6"], x, y, px));
 }
 
-/** Значок упаковки для списка. */
-export function boxIcon(ctx: Ctx, b: RenderBox, size: number) {
-  const g = { x0: size * 0.14, x1: size * 0.86, top: size * 0.3, floor: size * 0.86 };
-  ctx.save();
-  if (b.shape === "window") {
-    ctx.fillStyle = shade(b.color, 0); ctx.fillRect(g.x0, g.top, g.x1 - g.x0, g.floor - g.top);
-    ctx.fillStyle = shade(b.color, 0.35); ctx.beginPath(); ctx.moveTo(g.x0, g.top); ctx.lineTo(g.x0 + 6, g.top - 7); ctx.lineTo(g.x1 - 6, g.top - 7); ctx.lineTo(g.x1, g.top); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.beginPath(); ctx.roundRect(g.x0 + 6, g.top + 6, g.x1 - g.x0 - 12, g.floor - g.top - 12, 4); ctx.fill();
-  } else if (b.shape === "clear") {
-    ctx.fillStyle = "rgba(200,224,240,0.5)"; ctx.fillRect(g.x0 + 3, g.top, g.x1 - g.x0 - 6, g.floor - g.top);
-    ctx.fillStyle = shade(b.color, 0); ctx.fillRect(g.x0, g.top - 4, g.x1 - g.x0, 8); ctx.fillRect(g.x0, g.floor - 6, g.x1 - g.x0, 8);
-  } else if (b.shape === "round") {
-    const cx = size / 2, rx = size * 0.36;
-    ctx.fillStyle = shade(b.color, -0.1); ctx.beginPath(); ctx.ellipse(cx, size * 0.74, rx, rx * 0.32, 0, 0, Math.PI); ctx.ellipse(cx, size * 0.42, rx, rx * 0.32, 0, Math.PI, 0, true); ctx.fill();
-    ctx.fillStyle = shade(b.color, 0.2); ctx.beginPath(); ctx.ellipse(cx, size * 0.4, rx * 1.05, rx * 0.36, 0, 0, 7); ctx.fill();
-  } else {
-    ctx.fillStyle = shade(b.color, 0.15); ctx.beginPath(); ctx.moveTo(g.x0 + 7, size * 0.5); ctx.lineTo(g.x1 - 7, size * 0.5); ctx.lineTo(g.x1, size * 0.7); ctx.lineTo(g.x0, size * 0.7); ctx.fill();
-    ctx.fillStyle = shade(b.color, -0.1); ctx.fillRect(g.x0, size * 0.7, g.x1 - g.x0, size * 0.09);
-  }
-  ctx.restore();
+/** Значок упаковки для списка: пустая коробка. */
+export function boxIcon(ctx: Ctx, sprites: Sprites, b: RenderBox, size: number) {
+  const { back, front } = boxLayers(b.shape, 0.8);
+  centered(size, back, (x, y, px) => {
+    drawSprite(ctx, sprites, back, boxPaint(b), x, y, px);
+    if (front) drawSprite(ctx, sprites, front, boxPaint(b), x, y, px);
+  });
 }

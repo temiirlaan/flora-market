@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { readdirSync } from "node:fs";
+import { addDays, almatyDay } from "../../src/lib/delivery";
 
 const run = Date.now().toString(36);
 const customer = { name: "Тест", email: `client-${run}@test.kz`, phone: "+7 701 555 55 55", password: "Client12345" };
@@ -339,4 +340,44 @@ test.describe.serial("Админ и новый магазин", () => {
     await page.waitForURL("/panel");
     await expect(page.getByText("Магазин на проверке у администратора")).toBeVisible();
   });
+});
+
+test("нельзя выбрать прошедшее время доставки", async ({ page }) => {
+  const today = almatyDay(new Date());
+  const clock = (day: string, time: string) => page.clock.setFixedTime(new Date(`${day}T${time}:00+05:00`));
+  const date = page.getByLabel("Дата", { exact: true });
+  const time = page.locator('select[name="deliveryTime"]');
+  const options = () => time.locator("option").allTextContents();
+  await login(page, "client@flora.kz", "Client12345");
+  await page.goto("/s/orange");
+  await page.getByRole("button", { name: /Нежность/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в корзину" }).click();
+  await expect(page.getByRole("link", { name: /Корзина, 1/ })).toBeVisible();
+
+  await clock(today, "14:30");
+  await page.goto("/checkout");
+  await expect(date).toHaveValue(today);
+  expect(await options()).toEqual(["15:00–18:00", "18:00–21:00"]);
+  await date.fill(addDays(today, 1));
+  await expect(time.locator("option")).toHaveCount(4);
+
+  // вечером сегодняшние интервалы закончились — предлагаем завтра
+  await clock(today, "18:30");
+  await page.reload();
+  await expect(date).toHaveValue(addDays(today, 1));
+  await expect(date).toHaveAttribute("min", addDays(today, 1));
+  await expect(time.locator("option")).toHaveCount(4);
+
+  // страница открыта со вчера: сервер отказывает, форма предлагает свежую дату и не теряет введённое
+  await clock(addDays(today, -1), "08:00");
+  await page.reload();
+  await expect(date).toHaveValue(addDays(today, -1));
+  await time.selectOption("12:00–15:00");
+  await page.getByLabel("Адрес доставки").fill("Алматы, ул. Тестовая, 5");
+  await clock(today, "08:00");
+  await page.getByRole("button", { name: "Подтвердить заказ" }).click();
+  await expect(page.getByText("Дата доставки уже прошла")).toBeVisible();
+  await expect(date).toHaveValue(today);
+  await expect(time).toHaveValue("12:00–15:00");
+  await expect(page.getByLabel("Адрес доставки")).toHaveValue("Алматы, ул. Тестовая, 5");
 });

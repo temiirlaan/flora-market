@@ -1,41 +1,20 @@
 /* Аксессуары на canvas: воздушные шары и мягкие игрушки. */
-import { type Ctx, fitText, isLight, ready, rng, shade, subjectRect } from "./draw";
+import { drawSprite, type Sprites } from "./cake-sprites";
+import { type Ctx, fitText, isLight, mix, ready, shade, subjectRect } from "./draw";
 
 export type RenderBalloon = { shape: string; finish: string; color: string; text?: string; img?: HTMLImageElement | null };
 export type RenderToy = { color: string; img?: HTMLImageElement | null };
 
-function balloonPath(ctx: Ctx, shape: string, r: number) {
-  ctx.beginPath();
-  if (shape === "heart") {
-    ctx.moveTo(0, r * 1.02);
-    ctx.bezierCurveTo(-r * 0.45, r * 0.62, -r * 1.12, r * 0.12, -r * 1.02, -r * 0.42);
-    ctx.bezierCurveTo(-r * 0.92, -r * 1.02, -r * 0.2, -r * 1.08, 0, -r * 0.55);
-    ctx.bezierCurveTo(r * 0.2, -r * 1.08, r * 0.92, -r * 1.02, r * 1.02, -r * 0.42);
-    ctx.bezierCurveTo(r * 1.12, r * 0.12, r * 0.45, r * 0.62, 0, r * 1.02);
-  } else if (shape === "star") {
-    const pts = Array.from({ length: 10 }, (_, i) => {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? r * 0.62 : r * 1.12;
-      return [Math.cos(a) * d, Math.sin(a) * d];
-    });
-    // скруглённые лучи: ведём кривую через середины сторон
-    const mid = (i: number) => [(pts[i % 10][0] + pts[(i + 1) % 10][0]) / 2, (pts[i % 10][1] + pts[(i + 1) % 10][1]) / 2];
-    ctx.moveTo(mid(9)[0], mid(9)[1]);
-    for (let i = 0; i < 10; i++) ctx.quadraticCurveTo(pts[i][0], pts[i][1], mid(i)[0], mid(i)[1]);
-  } else {
-    ctx.moveTo(0, r * 1.14);
-    ctx.bezierCurveTo(-r * 0.62, r * 0.92, -r * 0.98, r * 0.35, -r * 0.98, -r * 0.1);
-    ctx.bezierCurveTo(-r * 0.98, -r * 0.72, -r * 0.52, -r * 1.08, 0, -r * 1.08);
-    ctx.bezierCurveTo(r * 0.52, -r * 1.08, r * 0.98, -r * 0.72, r * 0.98, -r * 0.1);
-    ctx.bezierCurveTo(r * 0.98, r * 0.35, r * 0.62, r * 0.92, 0, r * 1.14);
-  }
-  ctx.closePath();
-}
+const SHAPES = ["round", "heart", "star"], FINISHES = ["matte", "glossy", "chrome", "confetti"];
+const known = (list: string[], v: string) => (list.includes(v) ? v : list[0]);
+/** Картинка шара (scripts/cake-sprites.py): радиус 10 единиц, точка опоры — середина. */
+export const balloonSprite = (b: Pick<RenderBalloon, "shape" | "finish">) => `balloon-${known(SHAPES, b.shape)}-${known(FINISHES, b.finish)}`;
 
 /** Насколько узелок ниже центра шара. */
-const knot = (shape: string, r: number) => r * (shape === "heart" ? 1.02 : shape === "star" ? 0.66 : 1.14);
+const knot = (shape: string, r: number) => r * (shape === "heart" ? 1.12 : shape === "star" ? 0.76 : 1.33);
 
 /** Шар с центром в (x, y) и радиусом r. */
-export function drawBalloon(ctx: Ctx, b: RenderBalloon, x: number, y: number, r: number, seed: number) {
+export function drawBalloon(ctx: Ctx, sprites: Sprites, b: RenderBalloon, x: number, y: number, r: number) {
   ctx.save();
   ctx.translate(x, y);
   if (ready(b.img)) {
@@ -44,44 +23,10 @@ export function drawBalloon(ctx: Ctx, b: RenderBalloon, x: number, y: number, r:
     ctx.restore();
     return;
   }
-  const end = knot(b.shape, r);
-  // узелок
-  ctx.fillStyle = shade(b.color, -0.25);
-  ctx.beginPath(); ctx.moveTo(0, end - 2); ctx.lineTo(-r * 0.09, end + r * 0.12); ctx.lineTo(r * 0.09, end + r * 0.12); ctx.fill();
-
-  const confetti = b.finish === "confetti", chrome = b.finish === "chrome";
-  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.08, 0, 0, r * 1.25);
-  if (confetti) {
-    g.addColorStop(0, "rgba(255,255,255,0.42)"); g.addColorStop(0.7, "rgba(225,236,246,0.42)"); g.addColorStop(1, "rgba(170,190,210,0.6)");
-  } else if (chrome) {
-    g.addColorStop(0, shade(b.color, 0.75)); g.addColorStop(0.28, shade(b.color, 0.1)); g.addColorStop(0.5, shade(b.color, -0.38));
-    g.addColorStop(0.72, shade(b.color, 0.22)); g.addColorStop(1, shade(b.color, -0.5));
-  } else {
-    g.addColorStop(0, shade(b.color, b.finish === "glossy" ? 0.42 : 0.2)); g.addColorStop(0.55, shade(b.color, 0)); g.addColorStop(1, shade(b.color, -0.26));
-  }
-  balloonPath(ctx, b.shape, r);
-  ctx.fillStyle = g;
-  ctx.fill();
-  if (confetti) {
-    ctx.save();
-    ctx.clip();
-    const q = rng(seed);
-    const colors = [b.color, shade(b.color, 0.35), shade(b.color, -0.2), "#e7c25b"];
-    for (let i = 0; i < 46; i++) {
-      const a = q() * Math.PI * 2, d = Math.sqrt(q()) * r, s = r * (0.04 + q() * 0.06);
-      ctx.fillStyle = colors[i % 4];
-      ctx.beginPath(); ctx.ellipse(Math.cos(a) * d, Math.sin(a) * d + r * 0.12, s, s * (0.5 + q() * 0.5), a, 0, 7); ctx.fill();
-    }
-    ctx.restore();
-    ctx.strokeStyle = "rgba(140,160,185,0.6)"; ctx.lineWidth = 1.2;
-    ctx.stroke();
-  }
-  if (b.finish !== "matte") {
-    // блик
-    ctx.fillStyle = `rgba(255,255,255,${chrome ? 0.8 : 0.62})`;
-    ctx.beginPath(); ctx.ellipse(-r * 0.46, -r * 0.5, r * 0.11, r * 0.23, 0.65, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-r * 0.64, -r * 0.14, r * 0.045, r * 0.08, 0.3, 0, 7); ctx.fill();
-  }
+  const confetti = b.finish === "confetti";
+  // хром отражает и тёмное, поэтому берём цвет посветлее;
+  // у прозрачного шара цвет продавца — у конфетти, сама плёнка почти бесцветная
+  drawSprite(ctx, sprites, balloonSprite(b), confetti ? [mix(b.color, 0.75), b.color, "#e7c25b"] : [b.finish === "chrome" ? mix(b.color, 0.12) : b.color], 0, 0, r / 10);
   if (b.text) {
     const light = confetti || isLight(b.color);
     ctx.fillStyle = light ? "#6b2137" : "#ffffff";

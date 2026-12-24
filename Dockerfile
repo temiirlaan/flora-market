@@ -18,6 +18,6 @@ COPY next.config.ts tsconfig.json drizzle.config.ts ./
 COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY src ./src
-VOLUME /data
+# Папку /data подключайте томом (docker-compose: uploads, Railway: Volume). Инструкцию VOLUME не используем — Railway её не принимает.
 EXPOSE 3000
-CMD ["sh", "-c", "node scripts/migrate.mjs && npx next start"]
+CMD ["sh", "scripts/start.sh"]
