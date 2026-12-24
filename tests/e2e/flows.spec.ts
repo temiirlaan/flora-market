@@ -355,8 +355,7 @@ test("нельзя выбрать прошедшее время доставки
   await expect(page.getByLabel("Адрес доставки")).toHaveValue("Алматы, ул. Тестовая, 5");
 });
 
-test("оформление с открытками помещается на экране телефона", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("оформление с открытками помещается на экране любой ширины", async ({ page }) => {
   await login(page, "client@flora.kz", "Client12345");
   await page.goto("/s/orange");
   await page.getByRole("button", { name: /Нежность/ }).click();
@@ -366,5 +365,11 @@ test("оформление с открытками помещается на э�
   const row = page.getByTestId("postcards");
   await expect(row).toBeVisible();
   expect(await row.getByRole("button").count()).toBeGreaterThan(3);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const confirm = page.getByRole("button", { name: "Подтвердить заказ" });
+  for (const width of [320, 375, 768, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `страница при ширине ${width}`).toBeLessThanOrEqual(0);
+    const box = (await confirm.boundingBox())!;
+    expect(box.x + box.width, `кнопка при ширине ${width}`).toBeLessThanOrEqual(width);
+  }
 });
