@@ -96,17 +96,23 @@ function shadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, a: numbe
   ctx.restore();
 }
 
-/** Одно украшение: стоит точкой опоры в (x, y), px — пикселей на сантиметр. */
-function decorPiece(ctx: Ctx, sprites: Sprites, d: RenderDecor, x: number, y: number, px: number, index: number) {
+/** Одно украшение: стоит точкой опоры в (x, y), px — пикселей на сантиметр. on — площадка, дальше которой тень не падает. */
+function decorPiece(ctx: Ctx, sprites: Sprites, d: RenderDecor, x: number, y: number, px: number, index: number, on?: () => void) {
+  const shade = (...a: [number, number, number, number, number]) => {
+    ctx.save();
+    if (on) { on(); ctx.clip(); }
+    shadow(ctx, ...a);
+    ctx.restore();
+  };
   const l = look(d.shape), w = l.cm * px;
   if (ready(d.img)) {
-    shadow(ctx, x + w * 0.06, y + w * 0.05, w * 0.56, w * 0.2, 0.5);
+    shade(x + w * 0.06, y + w * 0.05, w * 0.56, w * 0.2, 0.5);
     const q = subjectRect(d.img), h = (w * q.h) / q.w;
     ctx.drawImage(d.img, q.x, q.y, q.w, q.h, x - w / 2, y - h * 0.9, w, h);
     return;
   }
   const name = l.sprites[index % l.sprites.length], foot = spriteFoot(name, px);
-  if (d.shape !== "candles") shadow(ctx, x + foot.x + foot.w * 0.05, y + foot.y - foot.w * 0.1, foot.w * 0.56, foot.w * 0.19, 0.6);
+  if (d.shape !== "candles") shade(x + foot.x + foot.w * 0.05, y + foot.y - foot.w * 0.1, foot.w * 0.56, foot.w * 0.19, 0.6);
   drawSprite(ctx, sprites, name, l.paint(name, d.color), x, y, px);
   if (d.shape === "candles") flame(ctx, x, y - 6.1 * px, px);
 }
@@ -150,11 +156,12 @@ function ring(t: Tier, inner: number, decor: RenderDecor[], cx: number, px: numb
   const width = t.r - inner;
   if (inner && width < px * 1.6) return []; // уступ слишком узкий
   // на узком уступе и маленьком ярусе украшения мельче
-  const scale = kinds.map((d) => Math.min(1, (inner ? width * 1.05 : t.r * 0.6) / (look(d.shape).cm * px)));
+  const scale = kinds.map((d) => Math.min(1, (inner ? width * 0.95 : t.r * 0.6) / (look(d.shape).cm * px)));
   const widths = kinds.map((d, i) => look(d.shape).cm * px * scale[i]);
   const biggest = Math.max(...widths), average = widths.reduce((x, w) => x + w, 0) / widths.length;
-  const radius = inner ? inner + width * 0.52 : t.r - biggest * 0.6;
-  const from = cut ? CUT[1] + 0.2 : 0, span = cut ? Math.PI * 2 - (CUT[1] - CUT[0]) - 0.4 : Math.PI * 2;
+  const radius = inner ? inner + width * 0.44 : t.r - biggest * 0.6;
+  // у целого торта начинаем не с самого края: иначе передние украшения встают ровно перед задними
+  const from = cut ? CUT[1] + 0.2 : 0.16, span = cut ? Math.PI * 2 - (CUT[1] - CUT[0]) - 0.4 : Math.PI * 2;
   const n = Math.max(1, Math.min(26, Math.floor((radius * span) / (average * 0.98))));
   const r = rng(seed), used = kinds.map(() => Math.floor(r() * 3));
   const out: Piece[] = [];
@@ -279,7 +286,7 @@ export function renderCake(ctx: Ctx, input: CakeInput, area: CakeArea) {
 
   const drip = input.decor.find((d) => d.shape === "drip");
   const pearls = input.decor.find((d) => d.shape === "pearls");
-  const put = (list: Piece[]) => { for (const p of list) decorPiece(ctx, sprites, p.d, p.x, p.y, p.px, p.index); };
+  const put = (list: Piece[], on: () => void) => { for (const p of list) decorPiece(ctx, sprites, p.d, p.x, p.y, p.px, p.index, on); };
 
   const build = (i: number) => {
     const t = tiers[i], next = tiers[i + 1];
@@ -296,20 +303,25 @@ export function renderCake(ctx: Ctx, input: CakeInput, area: CakeArea) {
     if (pearls) {
       const cm = look("pearls").cm * px, [start, end] = frontRange(t.shape);
       let last: P | null = null;
+      const beads: P[] = [];
       for (let a = start; a <= end; a += 0.01) {
         if (cut && a > CUT[0] && a < CUT[1]) continue;
         const p = at(t.shape, a, t.r + cm * 0.2, cx, t.bottom);
         // шаг меряем по самой стенке, без сплющивания, — тогда на углах бусины не слипаются
         if (last && Math.hypot(p.x - last.x, (p.y - last.y) / TILT) < cm * 0.97) continue;
         last = p;
-        drawSprite(ctx, sprites, "pearl-0", [pearls.color], p.x, p.y, px);
+        beads.push(p);
       }
+      // справа от выреза у круглого яруса видна лишь полоска стенки: две-три бусины там смотрятся случайными
+      const stray = (p: P) => cut && t.shape !== "square" && p.x > cx + t.r * 0.5;
+      for (const p of beads) if (!stray(p)) drawSprite(ctx, sprites, "pearl-0", [pearls.color], p.x, p.y, px);
     }
     const pieces = ring(t, next?.r ?? 0, input.decor, cx, px, cut, 500 + i * 91);
-    put(pieces.filter((p) => p.back));
+    const top = () => topPath(ctx, t, cx, cut);
+    put(pieces.filter((p) => p.back), top);
     if (next) build(i + 1);
     else if (inscription) plaque(ctx, inscription, cx, t.top, t.r, sign * px, 5.3 * px);
-    put(pieces.filter((p) => !p.back));
+    put(pieces.filter((p) => !p.back), top);
   };
   build(0);
   if (input.box && box?.front) drawSprite(ctx, sprites, box.front, boxPaint(input.box), cx, boxY, unit, box.stretch);

@@ -2,7 +2,7 @@
   Собирает картинку целиком: букет, торт, шары и игрушки на одном столе.
   Шары — сзади и сверху, игрушки — спереди, главное (букет или торт) уменьшается, чтобы всем хватило места.
 */
-import { CANVAS_H, CANVAS_W, MAX_DRAWN, renderBouquet, type BouquetInput } from "./bouquet-render";
+import { bouquetTop, CANVAS_H, CANVAS_W, MAX_DRAWN, renderBouquet, type BouquetInput } from "./bouquet-render";
 import { boxIcon, cakeSprites, coatingIcon, decorIcon, iconSprites, renderCake, type CakeInput } from "./cake-render";
 import { type Sprites, spriteUrl } from "./cake-sprites";
 import { type Ctx, shade } from "./draw";
@@ -15,7 +15,7 @@ const FLOOR = 690;
 const MAX_BALLOONS = 11;
 
 /** Подписи на холсте (язык и цвет темы). */
-export type SceneText = { empty: string; tooMany: (shown: number, total: number) => string; color: string };
+export type SceneText = { empty: string; tooMany: (shown: number, total: number) => string; /** Сколько игрушек и шаров не поместилось. */ hidden: (n: number) => string; color: string };
 export type SceneInput = {
   bouquet: BouquetInput | null;
   cake: CakeInput | null;
@@ -45,10 +45,11 @@ export function sceneInput(c: Composition, items: CatalogItem[], image: GetImage
       coating: coat ? { color: coat.color, finish: coat.options.finish ?? "smooth" } : null,
     }] : [];
   });
+  // по одному каждого вида, потом по второму: если всё не поместится, на картинке будут все выбранные виды
   const extras = Object.entries(c.extras ?? {}).flatMap(([id, n]) => {
     const it = get(id);
-    return it && n > 0 ? Array.from({ length: n }, () => it) : [];
-  });
+    return it && n > 0 ? Array.from({ length: n }, (_, turn) => ({ it, turn })) : [];
+  }).sort((a, b) => a.turn - b.turn).map((e) => e.it);
   const cake = tiers.length ? {
     tiers, cut, inscription: c.cake!.inscription,
     decor: c.cake!.decorIds.flatMap((id) => { const it = get(id); return it ? [{ shape: it.options.shape ?? "berries", color: it.color, img: img(it) }] : []; }),
@@ -96,18 +97,20 @@ export function renderScene(ctx: Ctx, s: SceneInput) {
 
   const main = [s.bouquet, s.cake].filter(Boolean).length;
   const balloons = s.balloons.slice(0, MAX_BALLOONS);
-  const spots = balloonSpots(balloons.length, CANVAS_W);
+  const spots = balloonSpots(balloons.length, CANVAS_W, !main && !s.toys.length);
   const skyline = spots.length ? Math.max(...spots.map((b) => b.y + b.r * 0.55)) : 40; // ниже этой линии — букет и торт
   const both = main === 2;
   const toys = s.toys.slice(0, TOY_SPOTS.length);
+  const hidden = s.balloons.length - balloons.length + s.toys.length - toys.length;
   const cakeX = both ? 415 : toys.length === 1 ? 225 : CANVAS_W / 2;
   if (balloons.length) {
     balloonStrings(ctx, balloons, spots, { x: s.cake && !both ? cakeX : CANVAS_W / 2, y: main ? 560 : 640 });
     balloons.forEach((b, i) => drawBalloon(ctx, s.sprites, b, spots[i].x, spots[i].y, spots[i].r));
   }
 
+  const stems = s.bouquet?.flowers.reduce((a, f) => a + f.count, 0) ?? 0;
   if (s.bouquet) {
-    const k = Math.min(both ? 0.62 : 1, balloons.length ? (FLOOR - skyline + 30) / (FLOOR - 80) : 1);
+    const k = Math.min(both ? 0.62 : 1, balloons.length ? (FLOOR - skyline) / (FLOOR - bouquetTop(stems)) : 1);
     ctx.save();
     ctx.translate(both ? 180 : CANVAS_W / 2, FLOOR);
     ctx.scale(k, k);
@@ -132,13 +135,16 @@ export function renderScene(ctx: Ctx, s: SceneInput) {
       ? { t, x: CANVAS_W / 2 + (i - (toys.length - 1) / 2) * h, h }
       : { t, x: TOY_SPOTS[i][0], h: TOY_SPOTS[i][1] }));
     // дальние (крупные) раньше ближних
-    place.sort((a, b) => b.h - a.h).forEach((p, i) => drawToy(ctx, p.t, p.x, FLOOR + (i > 1 && !alone ? 14 : 6), p.h));
+    place.sort((a, b) => b.h - a.h).forEach((p, i) => drawToy(ctx, p.t, p.x, FLOOR + (i > 1 && !alone && !hidden ? 14 : 6), p.h));
   }
 
   const muted = s.text?.color ?? "#76574f";
   if (!main && !balloons.length && !toys.length) label(ctx, s.text?.empty ?? "Добавьте цветы — букет появится здесь", CANVAS_W / 2, 230, 20, muted);
-  const stems = s.bouquet?.flowers.reduce((a, f) => a + f.count, 0) ?? 0;
-  if (stems > MAX_DRAWN) label(ctx, s.text?.tooMany(MAX_DRAWN, stems) ?? `На картинке ${MAX_DRAWN} из ${stems} цветов`, CANVAS_W / 2, 712, 15, muted);
+  const notes = [
+    stems > MAX_DRAWN && (s.text?.tooMany(MAX_DRAWN, stems) ?? `На картинке ${MAX_DRAWN} из ${stems} цветов`),
+    hidden > 0 && (s.text?.hidden(hidden) ?? `Не поместилось игрушек и шаров: ${hidden}`),
+  ].filter(Boolean).join(" · ");
+  if (notes) label(ctx, notes, CANVAS_W / 2, 716, 15, muted);
 }
 
 type IconItem = Pick<CatalogItem, "kind" | "color" | "options">;

@@ -41,7 +41,7 @@ export function BouquetCanvas({ composition, items, className, label, cut = true
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderScene(ctx, {
       ...sceneInput(composition, items, (u) => imgs[u] ?? null, cut),
-      text: { empty: empty ?? t.canvasEmpty, tooMany: t.canvasMore, color: getComputedStyle(c).getPropertyValue("--color-muted").trim() || "#76574f" },
+      text: { empty: empty ?? t.canvasEmpty, tooMany: t.canvasMore, hidden: t.canvasHidden, color: getComputedStyle(c).getPropertyValue("--color-muted").trim() || "#76574f" },
     });
   }, [composition, items, urls, imgs, t, cut, empty]);
 
