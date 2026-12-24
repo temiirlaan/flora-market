@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, avg, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bouquets, items, photos, planPayments, postcards, reviews, shops, type Photo } from "@/db/schema";
+import { fitsCatalog } from "./composition";
 import { fileUrl } from "./storage";
 import { addDays, GRACE_DAYS, PLAN_KEYS, PLANS } from "./plans";
 import type { PhotoView, CatalogItem } from "./types";
@@ -90,7 +91,9 @@ export async function shopCatalog(shopId: string, owner = false) {
     db.query.shops.findFirst({ where: eq(shops.id, shopId), columns: { plan: true } }),
   ]);
   const max = shop && !owner ? PLANS[shop.plan].maxBouquets : null;
-  const bqRows = max === null ? allBouquets : allBouquets.slice(0, max);
+  // набор, в котором что-то снято с продажи, заказать нельзя — покупателю его не показываем
+  const sellable = owner ? allBouquets : allBouquets.filter((b) => fitsCatalog(b.composition, itemRows));
+  const bqRows = max === null ? sellable : sellable.slice(0, max);
   const ph = await photosByIds([...itemRows.map((i) => i.photoId), ...bqRows.map((b) => b.photoId)]);
   const catalog: (CatalogItem & { isActive: boolean; sort: number; photoId: string | null })[] = itemRows.map((i) => ({
     id: i.id, kind: i.kind, name: i.name, price: i.price, color: i.color, options: i.options, isStandard: i.isStandard,

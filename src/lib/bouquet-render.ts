@@ -7,7 +7,7 @@
 */
 
 import { flowerHead } from "./cutout";
-import { readAlpha, ready, rng, shade } from "./draw";
+import { readAlpha, ready, rng, shade, subjectRect } from "./draw";
 
 export const CANVAS_W = 600;
 export const CANVAS_H = 720;
@@ -59,6 +59,12 @@ function geometry(n: number): Geo {
   return { cx: CANVAS_W / 2, cy: 250 + (215 - rx) * 0.25, rx, ry: rx * 0.62, bindY: 540 };
 }
 
+/** Верхний край букета с бумагой на холсте. */
+export function bouquetTop(flowers: number) {
+  const g = geometry(Math.min(flowers, MAX_DRAWN));
+  return g.cy - g.ry - 40;
+}
+
 /** Позиции головок: равномерно по эллипсу купола (золотой угол). */
 function headPositions(n: number, g: Geo, seed: number) {
   const r = rng(seed);
@@ -103,6 +109,7 @@ function fillPaper(ctx: CanvasRenderingContext2D, w: NonNullable<RenderWrapper>,
     ctx.stroke();
     return;
   }
+  const photo = ready(w.img) ? w.img : null;
   const g = ctx.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h);
   g.addColorStop(0, shade(w.color, 0.12 + tone));
   g.addColorStop(0.5, shade(w.color, tone));
@@ -111,6 +118,14 @@ function fillPaper(ctx: CanvasRenderingContext2D, w: NonNullable<RenderWrapper>,
   ctx.fill();
   ctx.save();
   ctx.clip();
+  if (photo) {
+    // фото магазина — это бумага, а не готовая форма: берём середину кадра и закрываем ею лист
+    const q = subjectRect(photo), k = Math.max(box.w / q.w, box.h / q.h) / 0.8;
+    const sw = box.w / k, sh = box.h / k;
+    ctx.drawImage(photo, q.x + (q.w - sw) / 2, q.y + (q.h - sh) / 2, sw, sh, box.x, box.y, box.w, box.h);
+    ctx.fillStyle = tone < 0 ? `rgba(30,15,20,${-tone * 1.4})` : `rgba(255,255,255,${tone})`;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+  }
   // фактура бумаги
   ctx.globalAlpha = 0.09;
   ctx.globalCompositeOperation = "multiply";
@@ -174,45 +189,81 @@ function sheet(
   ctx.restore();
 }
 
-function backLayer(ctx: CanvasRenderingContext2D, g: Geo, w: NonNullable<RenderWrapper>, double: boolean) {
-  const { cx, cy, rx, ry, bindY } = g;
-  const len = bindY - (cy - ry - 25);
-  if (w.img) {
-    const iw = (rx + 60) * 2, ih = len + 30;
+type Point = { x: number; y: number };
+
+/**
+ * Боковой лист: от точки связки к внешнему углу outer, по волнистому краю к inner и обратно вниз.
+ * belly — через что проходит внешняя сторона: лист обнимает цветы, а не идёт к углу по прямой.
+ */
+function sideSheet(ctx: CanvasRenderingContext2D, w: NonNullable<RenderWrapper>, base: Point, outer: Point, inner: Point, belly: Point, tone: number, seed: number, shadow = false) {
+  const side = Math.sign(outer.x - base.x), w0 = 16;
+  // рисуем в осях самого листа, чтобы складки и блики шли вдоль него
+  const angle = Math.atan2((outer.x + inner.x) / 2 - base.x, base.y - (outer.y + inner.y) / 2);
+  const local = (p: Point): Point => {
+    const dx = p.x - base.x, dy = p.y - base.y;
+    return { x: dx * Math.cos(angle) + dy * Math.sin(angle), y: dy * Math.cos(angle) - dx * Math.sin(angle) };
+  };
+  const o = local(outer), n = local(inner), b = local(belly);
+  const from = local({ x: base.x + side * w0, y: base.y }), to = local({ x: base.x - side * w0, y: base.y });
+  const r = rng(seed), waves = Array.from({ length: 3 }, () => 12 + r() * 14);
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.quadraticCurveTo(b.x, b.y, o.x, o.y);
+    waves.forEach((h, i) => {
+      const at = (t: number) => ({ x: o.x + (n.x - o.x) * t, y: o.y + (n.y - o.y) * t });
+      const mid = at((i + 0.5) / waves.length), end = at((i + 1) / waves.length);
+      ctx.quadraticCurveTo(mid.x, mid.y - h, end.x, end.y);
+    });
+    ctx.lineTo(to.x, to.y);
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.translate(base.x, base.y);
+  ctx.rotate(angle);
+  if (shadow) {
     ctx.save();
-    ctx.filter = "brightness(0.82)";
-    ctx.translate(cx, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(w.img, -iw / 2, bindY - ih, iw, ih);
+    ctx.shadowColor = "rgba(40,20,30,0.22)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+    path();
+    ctx.fillStyle = w.transparent ? "rgba(255,255,255,0.01)" : shade(w.color, tone);
+    ctx.fill();
     ctx.restore();
-    return;
   }
-  if (double) {
-    sheet(ctx, w, cx, bindY, -0.5, len * 1.02, rx * 1.05, 0.12, 31);
-    sheet(ctx, w, cx, bindY, 0.5, len * 1.02, rx * 1.05, 0.12, 37);
-  }
-  sheet(ctx, w, cx, bindY, -0.3, len, rx * 1.1, -0.08, 17);
-  sheet(ctx, w, cx, bindY, 0.3, len, rx * 1.1, -0.1, 19);
+  path();
+  const xs = [o.x, n.x, b.x, from.x, to.x], top = Math.min(o.y, n.y) - 30;
+  const x0 = Math.min(...xs) - 10;
+  fillPaper(ctx, w, { x: x0, y: top, w: Math.max(...xs) + 10 - x0, h: 40 - top }, tone);
+  ctx.restore();
+}
+
+/** Внешний угол передней бумаги: по нему выравниваются и задние листы. */
+function collar(g: Geo, head: number) {
+  const edge = g.cy + g.ry * 0.62;
+  // одиночный цветок сидит в узком кульке, у букета крайние головки лежат на бумаге
+  const half = Math.min(CANVAS_W / 2 - 40, g.rx * 0.97 + head * (g.rx < 100 ? 0.12 : 0.35));
+  return { half, y: edge - Math.min(head, g.ry) * 0.35, edge };
+}
+
+function backLayer(ctx: CanvasRenderingContext2D, g: Geo, w: NonNullable<RenderWrapper>, double: boolean, head: number) {
+  const { cx, cy, rx, ry, bindY } = g, c = collar(g, head), base = { x: cx, y: bindY };
+  const pair = (half: number, y: number, top: number, tone: number, seed: number) => {
+    for (const s of [-1, 1]) sideSheet(ctx, w, base, { x: cx + s * half, y }, { x: cx - s * rx * 0.2, y: top }, { x: cx + s * half * 0.92, y: c.y + 30 }, tone, seed + s);
+  };
+  if (double) pair(Math.min(CANVAS_W / 2 - 6, c.half + 26 + rx * 0.2), cy - ry * 0.55, cy - ry - 36, 0.12, 31);
+  pair(c.half + 18, cy - ry * 0.75, cy - ry - 26, -0.09, 17);
+  const len = bindY - (cy - ry - 25);
   sheet(ctx, w, cx, bindY, 0, len * 1.03, rx * 1.15, -0.16, 23);
 }
 
-function frontLayer(ctx: CanvasRenderingContext2D, g: Geo, w: NonNullable<RenderWrapper>) {
-  const { cx, cy, rx, ry, bindY } = g;
-  const top = cy + ry * 0.62;
-  if (w.img) {
-    const iw = (rx + 40) * 2, ih = bindY - top + 70;
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.22)";
-    ctx.shadowBlur = 18;
-    ctx.drawImage(w.img, cx - iw / 2, top - 40, iw, ih);
-    ctx.restore();
-    return;
+/** Два листа внахлёст, как заворачивает флорист: края у цветов подняты, спереди бумага опускается углом. */
+function frontLayer(ctx: CanvasRenderingContext2D, g: Geo, w: NonNullable<RenderWrapper>, head: number) {
+  const { cx, rx, bindY } = g, c = collar(g, head);
+  for (const s of [-1, 1]) {
+    sideSheet(ctx, w, { x: cx, y: bindY + 6 }, { x: cx + s * c.half, y: c.y }, { x: cx - s * rx * 0.34, y: c.edge + 16 },
+      { x: cx + s * c.half * 0.72, y: c.y + (bindY - c.y) * 0.42 }, s < 0 ? 0.02 : 0.06, s < 0 ? 5 : 7, true);
   }
-  const len = bindY - top + 10;
-  // два листа крест-накрест, как заворачивает флорист; вместе они чуть шире купола цветов
-  const angle = Math.atan((rx * 0.5) / len);
-  sheet(ctx, w, cx + 6, bindY + 6, -angle, len, rx * 1.35, 0.02, 5, true);
-  sheet(ctx, w, cx - 6, bindY + 6, angle, len * 0.96, rx * 1.35, 0.06, 7, true);
 }
 
 function leaf(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, wid: number, ang: number, col: string) {
@@ -370,8 +421,11 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: BouquetInput
   if (!drawn.length) return;
   const g = geometry(drawn.length);
 
+  // в букете из 2–5 цветов головка не шире, чем помещается в бумагу
+  const cap = drawn.length > 1 ? Math.min(170, g.rx * 1.2) : 170;
+  const baseSize = Math.max(64, Math.min(cap, (g.rx * 2.9) / Math.sqrt(drawn.length)));
   const wrapper = input.wrapper;
-  if (wrapper) backLayer(ctx, g, wrapper, input.doubleLayer);
+  if (wrapper) backLayer(ctx, g, wrapper, input.doubleLayer, baseSize);
 
   // нижняя часть стеблей под обёрткой (видна у прозрачной и без обёртки)
   ctx.save();
@@ -390,9 +444,6 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: BouquetInput
 
   greenery(ctx, g, drawn.length);
 
-  // в букете из 2–5 цветов головка не шире, чем помещается в бумагу
-  const cap = drawn.length > 1 ? Math.min(170, g.rx * 1.2) : 170;
-  const baseSize = Math.max(64, Math.min(cap, (g.rx * 2.9) / Math.sqrt(drawn.length)));
   const heads = headPositions(drawn.length, g, 42);
   if (wrapper) {
     // крайние цветы не должны свисать мимо бумаги: чем дальше от середины, тем выше их нижний предел
@@ -433,6 +484,6 @@ export function renderBouquet(ctx: CanvasRenderingContext2D, input: BouquetInput
     ctx.restore();
   }
 
-  if (wrapper) frontLayer(ctx, g, wrapper);
+  if (wrapper) frontLayer(ctx, g, wrapper, baseSize);
   if (input.ribbon) ribbonBow(ctx, g.cx, g.bindY - 6, input.ribbon);
 }

@@ -39,7 +39,8 @@ export function drawBalloon(ctx: Ctx, sprites: Sprites, b: RenderBalloon, x: num
 export type BalloonSpot = { x: number; y: number; r: number };
 
 /** Места для шаров сверху холста: до пяти в один ряд, дальше — в два. */
-export function balloonSpots(n: number, width: number): BalloonSpot[] {
+export function balloonSpots(n: number, width: number, alone = false): BalloonSpot[] {
+  if (n === 1 && alone) return [{ x: width / 2, y: 190, r: 110 }];
   if (n === 1) return [{ x: width * 0.2, y: 105, r: 66 }];
   const rows = n <= 5 ? [n] : [Math.ceil(n / 2), Math.floor(n / 2)];
   const widest = rows[0];

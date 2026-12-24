@@ -1,3 +1,4 @@
+import { hasFlowers } from "./composition";
 import type { Composition } from "./types";
 
 export type PriceItem = { id: string; price: number };
@@ -11,9 +12,12 @@ export function compositionPrice(c: Composition, items: PriceItem[], doubleLayer
     if (p === undefined || !Number.isInteger(n) || n < 0) continue;
     sum += p * n;
   }
-  if (c.wrapperId && byId.has(c.wrapperId)) sum += byId.get(c.wrapperId)!;
-  if (c.ribbonId && byId.has(c.ribbonId)) sum += byId.get(c.ribbonId)!;
-  if (c.doubleLayer && c.wrapperId) sum += doubleLayerPrice;
+  // обёртка и лента бывают только у букета: без цветов их нет ни на картинке, ни в составе заказа
+  if (hasFlowers(c)) {
+    if (c.wrapperId && byId.has(c.wrapperId)) sum += byId.get(c.wrapperId)!;
+    if (c.ribbonId && byId.has(c.ribbonId)) sum += byId.get(c.ribbonId)!;
+    if (c.doubleLayer && c.wrapperId) sum += doubleLayerPrice;
+  }
   if (c.cake?.tiers.length) {
     const ids = [...c.cake.tiers.flatMap((t) => [t.tierId, t.fillingId, t.coatingId]), ...c.cake.decorIds, c.cake.boxId];
     for (const id of ids) sum += (id && byId.get(id)) || 0;
