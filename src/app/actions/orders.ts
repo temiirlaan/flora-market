@@ -12,9 +12,10 @@ import { compositionSchema } from "@/lib/composition-schema";
 import { deliveryError } from "@/lib/delivery";
 import { describe } from "@/lib/describe";
 import { compositionPrice, flowerCount, MAX_STEMS_TOTAL, sameComposition } from "@/lib/pricing";
+import { PLANS } from "@/lib/plans";
 import { saveFile } from "@/lib/storage";
 import { PAYMENT_METHODS } from "@/lib/format";
-import { shopPostcards } from "@/lib/queries";
+import { shopOpen, shopPostcards } from "@/lib/queries";
 import { linkButton, orderMessage, sendTelegram } from "@/lib/telegram";
 
 const orderSchema = z.object({
@@ -77,7 +78,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
   if (late) return { error: late };
 
   const shopIds = [...new Set(d.lines.map((l) => l.shopId))];
-  const shopRows = await db.select().from(shops).where(and(inArray(shops.id, shopIds), eq(shops.status, "active")));
+  const shopRows = await db.select().from(shops).where(and(inArray(shops.id, shopIds), shopOpen()));
   if (shopRows.length !== shopIds.length) return { error: "Один из магазинов сейчас не принимает заказы. Удалите его товары из корзины" };
   const itemRows = await db.select().from(items).where(and(inArray(items.shopId, shopIds), eq(items.isActive, true)));
   const bqIds = d.lines.map((l) => l.bouquetId).filter((x): x is string => !!x);
@@ -118,7 +119,7 @@ export async function placeOrder(input: unknown): Promise<{ error?: string; coun
   const pcByShop = new Map<string, { id: string; name: string; price: number; text: string }>();
   for (const p of d.postcards) {
     if (!shopIds.includes(p.shopId) || pcByShop.has(p.shopId)) continue;
-    const row = pcRows.find((r) => r.id === p.postcardId && r.shopId === p.shopId);
+    const row = PLANS[shopRows.find((s) => s.id === p.shopId)!.plan].postcards ? pcRows.find((r) => r.id === p.postcardId && r.shopId === p.shopId) : undefined;
     if (!row) return { error: "Выбранной открытки больше нет в магазине. Выберите другую" };
     pcByShop.set(p.shopId, { id: row.id, name: row.name, price: row.price, text: p.text });
   }

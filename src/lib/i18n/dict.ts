@@ -3,6 +3,7 @@
  * Ключи одинаковые во всех языках — TypeScript не даст забыть перевод.
  * Казахский и английский тексты стоит вычитать носителю языка перед запуском.
  */
+import type { PlanKey } from "@/lib/plans";
 import type { CategoryKey } from "@/lib/format";
 
 export const LANGS = ["ru", "kk", "en"] as const;
@@ -343,6 +344,13 @@ const ru2 = {
     shopName: "Название магазина", shopKind: "Раздел", shopAddress: "Адрес магазина", shopAddressPh: "Алматы, улица, дом", yourName: "Ваше имя", loginEmail: "Почта для входа",
     sending: "Отправляем…", apply: "Подать заявку",
   },
+  plans: {
+    title: "Тарифы", trial: "Первый месяц бесплатно, с возможностями тарифа «Про».", perMonth: "в месяц",
+    names: { standard: "Стандарт", pro: "Про", max: "Макс" } as Record<PlanKey, string>,
+    upTo: (n: number) => `До ${n} готовых букетов или тортов`, unlimited: "Готовые букеты и торты без лимита", postcards: "Свои открытки",
+    place: { standard: "Обычное место в каталоге", pro: "В каталоге выше «Стандарта»", max: "Первые в каталоге, с пометкой «Реклама»" } as Record<PlanKey, string>,
+    ad: "Реклама",
+  },
   partners: {
     title: "Стать партнёром", h1: (app: string) => `Продавайте букеты через ${app}`,
     lead: "Покупатели сами собирают букет из ваших цветов по вашим ценам. Вы получаете заказ с картинкой и точным составом — без переписки в мессенджерах.",
@@ -428,6 +436,13 @@ const kk2: typeof ru2 = {
     shopName: "Дүкен атауы", shopKind: "Бөлім", shopAddress: "Дүкен мекенжайы", shopAddressPh: "Алматы, көше, үй", yourName: "Сіздің атыңыз", loginEmail: "Кіруге арналған пошта",
     sending: "Жіберілуде…", apply: "Өтінім беру",
   },
+  plans: {
+    title: "Тарифтер", trial: "Бірінші ай тегін, «Про» тарифінің мүмкіндіктерімен.", perMonth: "айына",
+    names: { standard: "Стандарт", pro: "Про", max: "Макс" },
+    upTo: (n) => `${n} дайын гүл шоғына немесе тортқа дейін`, unlimited: "Дайын гүл шоқтары мен торттар шектеусіз", postcards: "Өз ашықхаттарыңыз",
+    place: { standard: "Каталогтағы қалыпты орын", pro: "Каталогта «Стандарттан» жоғары", max: "Каталогта бірінші, «Жарнама» белгісімен" },
+    ad: "Жарнама",
+  },
   partners: {
     title: "Серіктес болу", h1: (app) => `${app} арқылы гүл шоқтарын сатыңыз`,
     lead: "Сатып алушылар гүл шоғын сіздің гүлдеріңізден сіздің бағаңыз бойынша өздері жинайды. Сіз тапсырысты сурет пен нақты құрамымен аласыз — мессенджерде хат алмасусыз.",
@@ -512,6 +527,13 @@ const en2: typeof ru2 = {
     name: "Name", phone: "Phone", creating: "Creating…", create: "Create account", haveAccount: "Already have an account? ",
     shopName: "Shop name", shopKind: "Category", shopAddress: "Shop address", shopAddressPh: "Almaty, street, building", yourName: "Your name", loginEmail: "Login email",
     sending: "Sending…", apply: "Apply",
+  },
+  plans: {
+    title: "Plans", trial: "The first month is free, with everything in Pro.", perMonth: "per month",
+    names: { standard: "Standard", pro: "Pro", max: "Max" },
+    upTo: (n) => `Up to ${n} ready-made bouquets or cakes`, unlimited: "Unlimited ready-made bouquets and cakes", postcards: "Your own greeting cards",
+    place: { standard: "Regular place in the catalog", pro: "Above Standard in the catalog", max: "First in the catalog, labelled “Ad”" },
+    ad: "Ad",
   },
   partners: {
     title: "Become a partner", h1: (app) => `Sell bouquets on ${app}`,

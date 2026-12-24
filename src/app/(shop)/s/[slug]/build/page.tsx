@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getShopBySlug, shopCatalog, shopPostcards } from "@/lib/queries";
 import { getUser } from "@/lib/auth";
+import { isShopOpen } from "@/lib/plans";
 import { pruneComposition } from "@/lib/composition";
 import { Constructor } from "@/components/Constructor";
 import { getDict } from "@/lib/i18n/server";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function BuildPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> }) {
   const shop = await loadShop((await params).slug);
   if (!shop) notFound();
-  if (shop.status !== "active") {
+  if (!isShopOpen(shop)) {
     const u = await getUser();
     if (!(u && (u.role === "admin" || u.id === shop.ownerId))) notFound();
   }

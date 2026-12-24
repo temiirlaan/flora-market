@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { photos, sessions, shops, users } from "@/db/schema";
+import { photos, planPayments, sessions, shops, users } from "@/db/schema";
 import { ADMIN_SHOP_COOKIE, getUser, hashPassword } from "@/lib/auth";
 import { slugify } from "@/lib/format";
+import { addDays, nextPaidUntil, planDate, TRIAL_DAYS } from "@/lib/plans";
+import { hasPaidPlan } from "@/lib/queries";
 import { standardItems } from "@/lib/defaults";
 import { items } from "@/db/schema";
 
@@ -68,6 +70,8 @@ export async function setShopStatus(id: string, status: "pending" | "active" | "
   try {
     await admin();
     await db.update(shops).set({ status }).where(eq(shops.id, id));
+    // первый месяц бесплатный и начинается с первой публикации
+    if (status === "active") await db.update(shops).set({ paidUntil: addDays(new Date(), TRIAL_DAYS) }).where(and(eq(shops.id, id), isNull(shops.paidUntil)));
     revalidatePath("/", "layout");
     return { ok: "Статус изменён" };
   } catch (e) { return fail(e); }
@@ -88,7 +92,7 @@ export async function createShop(_: R, fd: FormData): Promise<R> {
     let slug = slugify(d.name);
     if (await db.query.shops.findFirst({ where: eq(shops.slug, slug) })) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
     await db.transaction(async (tx) => {
-      const [s] = await tx.insert(shops).values({ name: d.name, slug, address: d.address, ownerId: owner.id, category: d.category, status: "active", phone: owner.phone ?? "" }).returning();
+      const [s] = await tx.insert(shops).values({ name: d.name, slug, address: d.address, ownerId: owner.id, category: d.category, status: "active", paidUntil: addDays(new Date(), TRIAL_DAYS), phone: owner.phone ?? "" }).returning();
       const std = standardItems(s.id, d.category);
       if (std.length) await tx.insert(items).values(std);
       if (owner.role === "customer") await tx.update(users).set({ role: "shop" }).where(eq(users.id, owner.id));
@@ -110,5 +114,26 @@ export async function moderatePhoto(id: string, decision: "approved" | "rejected
     await db.update(photos).set({ moderation: decision }).where(and(eq(photos.id, id), ne(photos.status, "processing")));
     revalidatePath("/", "layout");
     return { ok: decision === "approved" ? "Опубликовано" : "Отклонено" };
+  } catch (e) { return fail(e); }
+}
+
+export async function decidePlanPayment(id: string, decision: "confirmed" | "rejected"): Promise<R> {
+  try {
+    const u = await admin();
+    const until = await db.transaction(async (tx) => {
+      // меняем только заявку на проверке: повторное нажатие не продлит тариф второй раз
+      const [p] = await tx.update(planPayments).set({ status: decision, decidedBy: u.id, decidedAt: new Date() })
+        .where(and(eq(planPayments.id, id), eq(planPayments.status, "pending"))).returning();
+      if (!p) throw new Error("Эта оплата уже обработана. Обновите страницу");
+      if (decision === "rejected") return null;
+      const [s] = await tx.select().from(shops).where(eq(shops.id, p.shopId)).for("update");
+      // hasPaidPlan читает базу вне транзакции, поэтому не считает оплату, которую подтверждаем сейчас
+      const paidUntil = nextPaidUntil(s, p.plan, !(await hasPaidPlan(s.id)));
+      await tx.update(shops).set({ plan: p.plan, paidUntil }).where(eq(shops.id, s.id));
+      await tx.update(planPayments).set({ paidUntil }).where(eq(planPayments.id, id));
+      return paidUntil;
+    });
+    revalidatePath("/", "layout");
+    return { ok: until ? `Тариф действует до ${planDate(until)}` : "Отклонено" };
   } catch (e) { return fail(e); }
 }

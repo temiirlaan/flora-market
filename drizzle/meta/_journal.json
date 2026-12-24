@@ -43,6 +43,13 @@
       "when": 1797925550308,
       "tag": "0005_shiny_chameleon",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798111331093,
+      "tag": "0006_seller_plans",
+      "breakpoints": true
     }
   ]
 }

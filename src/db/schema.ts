@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable, pgEnum, uuid, text, integer, boolean, timestamp, jsonb, serial, uniqueIndex, index, date,
 } from "drizzle-orm/pg-core";
@@ -20,6 +21,10 @@ export const paymentMethodEnum = pgEnum("payment_method", ["cash", "card", "appl
 export const orderStatusEnum = pgEnum("order_status", [
   "new", "accepted", "in_progress", "delivering", "completed", "rejected", "cancelled",
 ]);
+
+/** Тарифы магазинов: цены и лимиты — в src/lib/plans.ts. */
+export const planEnum = pgEnum("plan", ["standard", "pro", "max"]);
+export const planPaymentStatusEnum = pgEnum("plan_payment_status", ["pending", "confirmed", "rejected"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -52,6 +57,9 @@ export const shops = pgTable("shops", {
   doubleLayerPrice: integer("double_layer_price").notNull().default(400),
   ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
   status: shopStatusEnum("status").notNull().default("pending"),
+  // Тариф и дата, до которой он оплачен. null — срок ещё не начался (заявка) или не ограничен.
+  plan: planEnum("plan").notNull().default("pro"),
+  paidUntil: timestamp("paid_until", { withTimezone: true }),
   // Реквизиты для выплат магазину. Заполняет магазин в кабинете, видит админ.
   payoutKaspiPhone: text("payout_kaspi_phone").notNull().default(""),
   payoutIban: text("payout_iban").notNull().default(""),
@@ -63,6 +71,23 @@ export const shops = pgTable("shops", {
   notifyWhatsappPhone: text("notify_whatsapp_phone").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("shops_slug_idx").on(t.slug), index("shops_owner_idx").on(t.ownerId)]);
+
+/** Журнал оплат тарифа: магазин сообщает о переводе, админ подтверждает или отклоняет. */
+export const planPayments = pgTable("plan_payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "cascade" }),
+  plan: planEnum("plan").notNull(),
+  amount: integer("amount").notNull(), // цена на момент заявки, ₸
+  status: planPaymentStatusEnum("status").notNull().default("pending"),
+  paidUntil: timestamp("paid_until", { withTimezone: true }), // срок тарифа после подтверждения
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("plan_payments_shop_idx").on(t.shopId),
+  // у магазина может быть только одна заявка, ждущая проверки
+  uniqueIndex("plan_payments_pending_idx").on(t.shopId).where(sql`${t.status} = 'pending'`),
+]);
 
 export const photos = pgTable("photos", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -198,4 +223,5 @@ export type Photo = typeof photos.$inferSelect;
 export type Bouquet = typeof bouquets.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Postcard = typeof postcards.$inferSelect;
+export type PlanPayment = typeof planPayments.$inferSelect;
 export type Role = User["role"];

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getShopBySlug, shopCatalog, shopReviews } from "@/lib/queries";
 import { getUser } from "@/lib/auth";
+import { isShopOpen } from "@/lib/plans";
 import { Rating, ShopLogo } from "@/components/ui";
 import { ShopView } from "@/components/ShopView";
 import { FavButton } from "@/components/FavButton";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ShopPage({ params }: { params: Promise<{ slug: string }> }) {
   const shop = await getShopBySlug((await params).slug);
   if (!shop) notFound();
-  if (shop.status !== "active") {
+  if (!isShopOpen(shop)) {
     const u = await getUser();
     if (!(u && (u.role === "admin" || u.id === shop.ownerId))) notFound();
   }
@@ -32,7 +33,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
       <section className="border-b border-line bg-paper">
         <div className="wrap py-6">
           <nav className="text-sm text-muted"><Link href="/" className="hover:text-ink">{t.category.home}</Link> / <Link href={`/c/${shop.category}`} className="hover:text-ink">{t.cat[shop.category].title}</Link> / {shop.name}</nav>
-          {shop.status !== "active" && <p className="notice notice-info mt-3">{t.shop.notPublished}</p>}
+          {!isShopOpen(shop) && <p className="notice notice-info mt-3">{t.shop.notPublished}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-5">
             <ShopLogo name={shop.name} accent={shop.accent} logo={shop.logo} size={76} />
             <div className="min-w-0 flex-1">

@@ -6,7 +6,7 @@ import { Rating, ShopLogo } from "./ui";
 import { FavButton } from "./FavButton";
 import type { PhotoView } from "@/lib/types";
 
-type S = { slug: string; category: string; name: string; accent: string; logo: PhotoView; description: string; address: string; rating: number; reviews: number; bouquets: number };
+type S = { slug: string; category: string; name: string; accent: string; logo: PhotoView; description: string; address: string; rating: number; reviews: number; bouquets: number; promoted?: boolean };
 
 export function ShopCard({ s }: { s: S }) {
   const lang = useLang();
@@ -18,6 +18,7 @@ export function ShopCard({ s }: { s: S }) {
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-lg font-bold group-hover:text-berry">{s.name}</h3>
           <Rating value={s.rating} count={s.reviews} lang={lang} />
+          {s.promoted && <span className="mt-0.5 block text-xs text-muted">{t.plans.ad}</span>}
         </div>
         <FavButton slug={s.slug} name={s.name} />
       </div>

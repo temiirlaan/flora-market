@@ -301,6 +301,33 @@ test.describe.serial("Админ и новый магазин", () => {
     await expect(page.getByText("777 ₸").last()).toBeVisible();
   });
 
+  test("магазин оплачивает тариф, админ подтверждает, магазин поднимается в каталоге", async ({ page }) => {
+    await login(page, owner.email, owner.password);
+    await page.goto("/panel/plan");
+    await expect(page.getByText(/Бесплатный месяц до/)).toBeVisible();
+    await page.getByRole("radio", { name: "Макс" }).check({ force: true });
+    await page.getByRole("button", { name: "Я оплатил" }).click();
+    await expect(page.getByText(/Проверяем оплату: тариф «Макс»/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Я оплатил" })).toBeHidden();
+    await page.goto("/admin/payments"); // магазину сюда нельзя
+    await expect(page).toHaveURL("/");
+    await logout(page);
+
+    await login(page, "admin@flora.kz", "Admin12345");
+    await page.goto("/admin/payments");
+    const row = page.getByRole("row").filter({ hasText: shopName });
+    await expect(row.getByText("На проверке")).toBeVisible();
+    await row.getByRole("button", { name: "Подтвердить" }).click();
+    await expect(row.getByText("Подтверждена")).toBeVisible();
+    await page.goto("/c/flowers");
+    await expect(page.getByRole("link", { name: new RegExp(shopName) }).getByText("Реклама")).toBeVisible();
+    await logout(page);
+
+    await login(page, owner.email, owner.password);
+    await page.goto("/panel/plan");
+    await expect(page.getByText(/Оплачен до/)).toBeVisible();
+  });
+
   test("заявка партнёра ждёт одобрения", async ({ page }) => {
     await page.goto("/partners");
     await page.getByLabel("Название магазина").fill(`Заявка ${run}`);
