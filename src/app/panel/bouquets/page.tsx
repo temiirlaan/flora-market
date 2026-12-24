@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireShop } from "@/lib/auth";
+import { usedItems } from "@/lib/composition";
 import { PLANS } from "@/lib/plans";
 import { shopCatalog } from "@/lib/queries";
 import { fileUrl } from "@/lib/storage";
@@ -13,7 +14,13 @@ export default async function BouquetsPage() {
   const cat = await shopCatalog(shop.id, true);
   const items = cat.items.map(({ id, kind, name, price, color, options, isStandard, photo }) => ({ id, kind, name, price, color, options, isStandard, photo }));
   const max = PLANS[shop.plan].maxBouquets;
-  const shown = cat.bouquets.filter((b) => b.isActive).length;
+  const onSale = new Set(cat.items.filter((i) => i.isActive).map((i) => i.id));
+  /** Позиции набора, снятые с продажи: пока они есть, покупатели набор не видят. */
+  const offSale = (b: (typeof cat.bouquets)[number]) => {
+    const ids = new Set(usedItems(b.composition).map((u) => u.id).filter((id) => !onSale.has(id)));
+    return cat.items.filter((i) => ids.has(i.id)).map((i) => `«${i.name}»`);
+  };
+  const shown = cat.bouquets.filter((b) => b.isActive && !offSale(b).length).length;
   const cakes = shop.category === "cakes";
   return (
     <>
@@ -28,10 +35,14 @@ export default async function BouquetsPage() {
       <div className="flex flex-col gap-4">
         {cat.bouquets.map((b) => {
           const p = b.photoId ? cat.photos.get(b.photoId) : undefined;
+          const off = b.isActive ? offSale(b) : [];
           return (
-            <BouquetForm key={b.id} shopId={shop.id} items={items} doubleLayerPrice={shop.doubleLayerPrice}
-              b={{ id: b.id, name: b.name, description: b.description, price: b.price, isActive: b.isActive, composition: b.composition,
-                photo: p ? { url: fileUrl(p.processedPath), status: p.status, moderation: p.moderation, error: p.error } : null }} />
+            <div key={b.id}>
+              {!!off.length && <p className="notice notice-err mb-2 text-sm">«{b.name}» скрыт с витрины: {off.join(", ")} — не в продаже. Верните в продажу в каталоге или замените в составе.</p>}
+              <BouquetForm shopId={shop.id} items={items} doubleLayerPrice={shop.doubleLayerPrice}
+                b={{ id: b.id, name: b.name, description: b.description, price: b.price, isActive: b.isActive, composition: b.composition,
+                  photo: p ? { url: fileUrl(p.processedPath), status: p.status, moderation: p.moderation, error: p.error } : null }} />
+            </div>
           );
         })}
       </div>

@@ -10,6 +10,11 @@ describe("цена букета", () => {
   it("не берёт плату за двойной слой без обёртки и игнорирует чужие позиции", () => {
     expect(compositionPrice({ flowers: { rose: 1, ghost: 5 }, wrapperId: null, ribbonId: null, doubleLayer: true }, items, 400)).toBe(900);
   });
+  it("не берёт плату за обёртку и ленту, если цветов нет: их не видно ни на картинке, ни в составе", () => {
+    const c = { flowers: {}, wrapperId: "kraft", ribbonId: "bow", doubleLayer: true, extras: { rose: 1 } };
+    expect(compositionPrice(c, items, 400)).toBe(900);
+    expect(compositionPrice({ ...c, flowers: { rose: 0 } }, items, 400)).toBe(900);
+  });
   it("не принимает отрицательное и дробное количество", () => {
     expect(compositionPrice({ flowers: { rose: -2, tulip: 1.5 }, wrapperId: null, ribbonId: null, doubleLayer: false }, items, 0)).toBe(0);
   });
