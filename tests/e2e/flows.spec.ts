@@ -402,3 +402,18 @@ test("оформление с открытками помещается на э�
     expect(box.x + box.width, `кнопка при ширине ${width}`).toBeLessThanOrEqual(width);
   }
 });
+
+test("«Стать партнёром» и раздел «Тариф» помещаются на экране любой ширины", async ({ page }) => {
+  await login(page, "orange@flora.kz", "Shop12345");
+  await page.waitForURL("/panel");
+  for (const path of ["/partners", "/panel/plan"]) {
+    await page.goto(path);
+    const cards = page.locator("li.panel, fieldset label").filter({ hasText: "в месяц" });
+    await expect(cards).toHaveCount(3);
+    for (const width of [320, 768, 1024, 1100, 1180, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} при ширине ${width}`).toBeLessThanOrEqual(0);
+      expect(await cards.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length), `карточки ${path} при ширине ${width}`).toBe(0);
+    }
+  }
+});
